@@ -18,3 +18,5 @@ Always follow
 - [Testing and completion workflow](docs/testing-and-completion.md)
   Repository-specific commands
   Use commands defined by the repository's package manager and scripts. Do not assume command names or add a separate toolchain. If the project establishes non-standard build, type-check, lint, or test commands, document them here once verified.
+
+  Verified commands (pnpm): `pnpm typecheck` (`next typegen && tsc --noEmit`), `pnpm lint`, `pnpm test` (Vitest), `pnpm format:check`, `pnpm build`. Database: change `db/schema.ts`, then `pnpm db:generate` and `pnpm db:migrate`; `pnpm db:seed` fills an empty local database only. Price arithmetic lives only in `lib/pricing.ts`.
