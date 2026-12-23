@@ -16,6 +16,7 @@ Single-user tool for tracking the production costs of custom 3D-printed LED neon
 
 ## Read before changing
 
+- **Naming domain concepts** (in code, UI, or docs): [GLOSSARY.md](GLOSSARY.md)
 - **Domain or cost logic** (products, prints, filaments, components, snapshots, rounding): [docs/domain-model-and-costs.md](docs/domain-model-and-costs.md)
 - **Schema, migrations, seed data, validation, or uploads**: [docs/data-and-integrations.md](docs/data-and-integrations.md)
 - **UI** (pages, forms, components, styling): [docs/frontend.md](docs/frontend.md)
