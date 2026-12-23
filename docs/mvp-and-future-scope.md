@@ -8,7 +8,7 @@ Implement in this order unless the user explicitly changes the priorities.
 
 - `/products` listing, primarily as image cards
 - create a Product
-- Product detail route at `/products/:id`, adapted to the framework's routing conventions
+- Product detail page at `/products/[slug]`
 - name, description, main image, creation/update metadata
 - associated Print/component counts and derived total cost
 
@@ -25,7 +25,8 @@ Implement in this order unless the user explicitly changes the priorities.
 ### 3. Filament catalog
 
 - create, edit, and delete filament entries
-- manufacturer, name, material, color, spool weight, spool price, and price per gram
+- manufacturer, name, material, color, spool weight, spool price, and derived price per gram
+- archive instead of delete once a Print uses the filament
 - dropdown selection in Print forms
 - per-Print price override
 

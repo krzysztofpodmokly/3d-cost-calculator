@@ -2,9 +2,17 @@
 
 ## Technology
 
-The intended technologies are React/Next.js, TypeScript, Tailwind CSS, shadcn/ui, Framer Motion, Nuqs, Drizzle ORM, Zod, and Uploadthing.
+Next.js 16 App Router with TypeScript and Tailwind CSS 4. This Next.js version differs from training data; read the matching guide in `node_modules/next/dist/docs/` before writing routing, data-fetching, or caching code. `next.config.ts` enables `cacheComponents`.
 
-Treat this as intended project direction, not proof that any dependency is installed. Inspect the repository's framework version, dependencies, and established patterns before using or adding a technology. Do not introduce a competing solution when the project already has one.
+Planned UI libraries, added with the first task that needs each one: shadcn/ui, Framer Motion, Nuqs, Zod, Uploadthing. `package.json` shows which are installed. Extend an installed solution rather than adding a competing one.
+
+- shadcn/ui: set it up with `pnpm dlx shadcn init` for Next.js (RSC enabled, `@/` import alias).
+- Imports use the `@/*` alias, which maps to the repository root.
+
+## Language and formatting
+
+- UI text is Polish; code identifiers stay English.
+- Display money with `formatPrice` and parse price inputs with `parsePrice`, both from `lib/pricing.ts`.
 
 ## UI principles
 
@@ -12,15 +20,15 @@ The application should feel like a professional, practical production tool rathe
 
 - Use Product cards with representative images as the primary `/products` view.
 - Use thumbnails for Products, Prints, and Components where they help identify physical items.
-- Make cost breakdowns easy to scan and trace to individual records.
-- Provide appropriate loading, empty, error, and form-validation states.
-- Group related form fields and make cost inputs and calculated values understandable.
+- Make cost breakdowns easy to scan and trace to individual records; mark overridden prices visibly.
+- Provide loading, empty, error, and form-validation states.
+- Group related form fields and make cost inputs and calculated values understandable; show a recalculated cost before saving an edit.
 - Keep important workflows usable on desktop and narrow screens.
 
 ## Animation
 
-Use Framer Motion for subtle, purposeful transitions where it improves comprehension, such as dialogs, adding/removing records, expanding details, and updating calculated values. Avoid decorative or excessive animation.
+Use Framer Motion for subtle, purposeful transitions where they aid comprehension: dialogs, adding/removing records, expanding details, updating calculated values. Keep animation minimal and functional.
 
 ## URL state
 
-Use Nuqs for state that should be shareable or restorable through the URL, where relevant. Examples include search, filters, sorting, selected view, and active tab. Follow existing routing conventions for Product detail pages.
+Use Nuqs for state that should be shareable or restorable through the URL: search, filters, sorting, selected view, active tab. Product detail pages live at `/products/[slug]`.

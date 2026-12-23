@@ -1,32 +1,34 @@
 # Database, validation, and uploads
 
-## Database and ORM
+## Database
 
-The intended stack includes SQL and Drizzle ORM. Before making changes, inspect the actual repository configuration and follow its existing database, schema, and migration conventions.
+SQLite through `better-sqlite3` and Drizzle ORM.
 
-Keep these concepts distinct:
+- **Schema**: `db/schema.ts` is the single source of truth. Implemented tables: `filaments`, `products`, `prints`.
+- **Migrations**: change the schema, then `pnpm db:generate` and `pnpm db:migrate`. Migrations in `drizzle/` are generated and committed; `drizzle/meta/_journal.json` must stay in the repo, because the migrator and test database need it.
+- **Connection**: `getDb()` from `db/index.ts`. The module imports `server-only`, so call it from Server Components, Server Actions, and route handlers. Standalone Node scripts open their own connection, as `scripts/seed.ts` does.
+- **Database file**: `DATABASE_URL`, defaulting to `data.db` (git-ignored).
+- **Seed**: `pnpm db:seed` applies migrations and inserts sample data into an empty database only; it skips when any data exists.
 
-- Products
-- 3D Models
-- Prints
-- Filaments
-- Components
-- Product-to-Print relationships
-- Product-to-component-usage relationships
-- historical cost snapshots
-- image metadata/references
+### Schema conventions
 
-Model relationships explicitly rather than storing Product contents as an unstructured blob. Use foreign keys, constraints, and indexes where appropriate for actual access patterns. Use transactions when a multi-step operation must remain consistent.
+- Columns are `snake_case` in SQL and `camelCase` in TypeScript, without unit suffixes. Each column's unit is documented in a comment in `db/schema.ts`:
+  - money: integer grosze
+  - weight: grams (`real`)
+  - duration: minutes (integer)
+  - timestamps: `integer` with `mode: "timestamp_ms"`
+- Integer autoincrement primary keys. Products also carry a unique `slug` for URLs.
+- Back domain rules with constraints: `CHECK` for value ranges, foreign keys with a deliberate `onDelete`, indexes on foreign keys.
+- Use a transaction when a multi-step write must stay consistent.
+- Add tables when a task needs them. 3D Models, Components, component usage, and image references are planned and not yet in the schema.
 
-Do not add speculative tables, services, or abstractions for future features unless they are needed for the requested change.
+## Validation
 
-## Validation and data integrity
-
-Use Zod where it fits the established project patterns. Validate relevant data at the boundary and on the server before persistence; client-side validation alone is insufficient.
+Validate on the server before every persisted change; database constraints are the last line, not the validator. Zod is the intended validator and is not installed yet; add it with the first form or Server Action that persists data.
 
 Depending on the operation, validate:
 
-- monetary values and unit prices
+- prices, parsed from user input with `parsePrice` from `lib/pricing.ts`
 - quantities and compatible units
 - filament usage and spool weights
 - print durations
@@ -34,12 +36,15 @@ Depending on the operation, validate:
 - required names and identifiers
 - image metadata and upload constraints
 
-Reject negative prices, weights, durations, power values, and quantities unless a documented domain rule explicitly permits them. Optional energy information must not cause validation failures when absent.
+Reject negative prices, weights, durations, power values, and quantities unless a documented domain rule permits them. Missing optional energy data must pass validation.
 
-Handle missing or deleted related records deliberately. Historical cost data should not silently disappear or be recalculated because a catalog record changed.
+Handle missing or deleted related records deliberately. Historical cost data must survive catalog changes and deletions; see the deletion rules in [domain-model-and-costs.md](domain-model-and-costs.md).
 
 ## Images and Uploadthing
 
-Images are supported for Products, Prints, and Components. Use Uploadthing when it is configured in the repository and appropriate for the task. Follow existing upload and storage conventions.
+Images are planned for Products, Prints, and Components through Uploadthing, which is not configured yet. When a task adds uploads:
 
-Validate file types and sizes at the appropriate boundary, handle upload errors, and display useful thumbnails. Never expose private upload credentials or server secrets to the client.
+- validate file types and sizes on the server
+- handle upload errors
+- show useful thumbnails
+- keep upload credentials and server secrets out of client code
