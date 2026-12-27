@@ -49,3 +49,6 @@ next-env.d.ts
 
 # local request-logger tool
 /request-logger/
+
+# local notes
+*.local.md
