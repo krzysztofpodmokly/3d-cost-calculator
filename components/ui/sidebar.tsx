@@ -92,8 +92,11 @@ function SidebarProvider({
   React.useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (
-        event.key === SIDEBAR_KEYBOARD_SHORTCUT &&
-        (event.metaKey || event.ctrlKey)
+        // Caps Lock reports "B"; Shift is excluded because Ctrl+Shift+B
+        // belongs to the browser.
+        event.key.toLowerCase() === SIDEBAR_KEYBOARD_SHORTCUT &&
+        (event.metaKey || event.ctrlKey) &&
+        !event.shiftKey
       ) {
         event.preventDefault();
         toggleSidebar();

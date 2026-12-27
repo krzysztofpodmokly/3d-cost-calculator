@@ -25,7 +25,7 @@ export function SidebarNav() {
           <SidebarMenuItem key={item.href}>
             {/* usePathname suspends while prerendering routes with unknown
                 params; the fallback keeps the link in the static shell. */}
-            <Suspense fallback={<NavLink item={item} isActive={false} />}>
+            <Suspense fallback={<NavLink item={item} />}>
               <ActiveNavLink item={item} />
             </Suspense>
           </SidebarMenuItem>
@@ -37,21 +37,29 @@ export function SidebarNav() {
 
 function ActiveNavLink({ item }: { item: NavItem }) {
   const pathname = usePathname();
-  const isActive =
-    pathname === item.href || pathname.startsWith(`${item.href}/`);
 
-  return <NavLink item={item} isActive={isActive} />;
+  if (pathname === item.href) return <NavLink item={item} current="page" />;
+  // On a subpage the link marks the current section, not the current page.
+  if (pathname.startsWith(`${item.href}/`))
+    return <NavLink item={item} current="true" />;
+  return <NavLink item={item} />;
 }
 
-function NavLink({ item, isActive }: { item: NavItem; isActive: boolean }) {
+function NavLink({
+  item,
+  current,
+}: {
+  item: NavItem;
+  current?: "page" | "true";
+}) {
   const { setOpenMobile } = useSidebar();
   const Icon = item.icon;
 
   return (
     <SidebarMenuButton
       render={<Link href={item.href} />}
-      isActive={isActive}
-      aria-current={isActive ? "page" : undefined}
+      isActive={current !== undefined}
+      aria-current={current}
       tooltip={item.label}
       onClick={() => setOpenMobile(false)}
     >
