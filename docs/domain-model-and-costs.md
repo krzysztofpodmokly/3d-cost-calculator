@@ -4,7 +4,7 @@
 
 ### Product
 
-One specific neon sign/project. It aggregates the Prints and non-printed component usage records used to produce it.
+One specific neon sign. It aggregates the Prints and non-printed component usage records used to produce it.
 
 - Fields: name, description, timestamps; a representative image is planned.
 - URL: `/products/[slug]`. The slug is generated from the name (`lib/slug.ts`) and regenerated when the name changes; old URLs then return 404. Duplicate names get `-2`, `-3`, …

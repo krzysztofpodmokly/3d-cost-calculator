@@ -1,12 +1,30 @@
 {
+  "permissions": {
+    "allow": [
+      "Bash(pnpm typecheck)",
+      "Bash(pnpm lint)",
+      "Bash(pnpm test)",
+      "Bash(pnpm format:check)",
+      "PowerShell(pnpm typecheck)",
+      "PowerShell(pnpm lint)",
+      "PowerShell(pnpm test)",
+      "PowerShell(pnpm format:check)"
+    ],
+    "deny": ["Read(./.env)", "Read(./.env.*)"]
+  },
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Bash",
+        "matcher": "Bash|PowerShell",
         "hooks": [
           {
             "type": "command",
-            "command": ".claude/hooks/enforce-pnpm.sh"
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/enforce-pnpm.mjs\""
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/check-before-commit.mjs\"",
+            "timeout": 300
           }
         ]
       }

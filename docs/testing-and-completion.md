@@ -26,7 +26,7 @@ Before marking a task complete:
 1. Confirm the implementation meets the requested scope and preserves relevant domain rules.
 2. For cost-related changes, verify calculation inputs, rounding, and historical snapshots.
 3. Add or update tests for meaningful business logic and database behavior.
-4. Run `pnpm typecheck`, `pnpm lint`, `pnpm test`, and `pnpm format:check`; add `pnpm build` for routing, config, or server/client boundary changes.
+4. Run the checks listed under Commands in [AGENTS.md](../AGENTS.md#commands).
 5. For schema changes, review the generated migration, constraints, and relationship consistency, and confirm `pnpm db:generate` reports no remaining changes.
 6. For UI changes, check loading, empty, error, and validation states.
 7. Report what changed, important design decisions, checks run with their results, checks that could not run and why, and remaining limitations.
