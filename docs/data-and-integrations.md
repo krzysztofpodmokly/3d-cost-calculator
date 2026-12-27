@@ -5,10 +5,9 @@
 SQLite through `better-sqlite3` and Drizzle ORM.
 
 - **Schema**: `db/schema.ts` is the single source of truth. Implemented tables: `filaments`, `products`, `prints`.
-- **Migrations**: change the schema, then `pnpm db:generate` and `pnpm db:migrate`. Migrations in `drizzle/` are generated and committed; `drizzle/meta/_journal.json` must stay in the repo, because the migrator and test database need it.
 - **Connection**: `getDb()` from `db/index.ts`. The module imports `server-only`, so call it from Server Components, Server Actions, and route handlers. Standalone Node scripts open their own connection, as `scripts/seed.ts` does.
 - **Database file**: `DATABASE_URL`, defaulting to `data.db` (git-ignored).
-- **Seed**: `pnpm db:seed` applies migrations and inserts sample data into an empty database only; it skips when any data exists.
+- **Migrations and seed data**: follow [database-migrations.md](database-migrations.md).
 
 ### Schema conventions
 
