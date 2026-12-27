@@ -10,7 +10,7 @@ Single-user tool for tracking the production costs of custom 3D-printed LED neon
 - **Validate on the server** before persisting; client-side validation is a convenience only.
 - **Scope**: build what the task asks. Future features in the docs are design context.
 - **English** for code and database identifiers; Polish only in UI text.
-- **New dependencies, integrations, or scraping** need explicit task scope.
+- **New dependencies, integrations, or scraping** need explicit task scope. Libraries the docs name as planned are pre-approved: add each with the first task that needs it.
 - **Secrets** stay out of source control.
 - **Report checks honestly**: list the commands you ran with their results, and the ones you could not run.
 
@@ -24,13 +24,29 @@ Single-user tool for tracking the production costs of custom 3D-printed LED neon
 - **Choosing what to build** or judging scope: [docs/mvp-and-future-scope.md](docs/mvp-and-future-scope.md)
 - **Finishing any task** (tests, checks, report): [docs/testing-and-completion.md](docs/testing-and-completion.md)
 
-# Navigation
+## Navigation
 
-- `scripts/seed.ts` - the definition of the database's starting data, rebuilt from scratch on every `npm run db:seed`. Every schema change lands here too.
+- `db/schema.ts`: source of truth for the database; the files in `drizzle/` are generated from it, never hand-edited.
+- `scripts/seed.ts`: sample data, inserted by `pnpm db:seed` into an empty database only. Update it when a schema change affects the sample rows.
+- `test/setup.ts`: `createTestDb()` builds the in-memory test database from the committed migrations.
 
 ## Commands
 
 `package.json` scripts are the source of truth; use pnpm only. Before reporting done, run `pnpm typecheck`, `pnpm lint`, `pnpm test`, and `pnpm format:check`; add `pnpm build` for routing, config, or server/client boundary changes.
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live in GitHub Issues. Before creating, reading, or updating one, read [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md).
+
+### Triage labels
+
+The five default triage labels. Before labelling an issue, read [docs/agents/triage-labels.md](docs/agents/triage-labels.md).
+
+### Domain docs
+
+Single-context: root `GLOSSARY.md` and `docs/adr/`. Before exploring the codebase for a skill, or when a decision may conflict with an ADR, read [docs/agents/domain.md](docs/agents/domain.md).
 
 <!-- BEGIN:nextjs-agent-rules -->
 

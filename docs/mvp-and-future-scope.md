@@ -14,10 +14,12 @@ Implement in this order unless the user explicitly changes the priorities.
 
 ### 2. Prints
 
+Prints need a Filament; until the Filament catalog (3) exists, use the seeded Filaments.
+
 - create a Print and optionally assign it to a Product
 - select a Filament
 - enter filament weight and print duration
-- calculate filament cost
+- calculate the Print Cost
 - persist historical cost inputs/snapshot
 - attach an image
 - view Print details/history and cost breakdown
@@ -47,7 +49,7 @@ Implement in this order unless the user explicitly changes the priorities.
 
 A simple dashboard may summarize Product and Print counts, filament usage, print duration, print cost, component cost, and total tracked production cost. Keep it secondary to core workflows.
 
-Energy cost estimation may be implemented as an optional feature when explicitly included in the task. Actual measurements from a device/API are future work.
+The Energy Estimate may be implemented as an optional feature when explicitly included in the task. Actual measurements from a device/API are future work.
 
 ## Future features — do not implement unless requested
 

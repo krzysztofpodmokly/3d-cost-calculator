@@ -28,7 +28,13 @@ For a seed-only or query-only change, do step 5 only.
 `data.db` may hold real records, so run the seed against a throwaway database:
 
 ```bash
+# Bash
 DATABASE_URL=seed-check.db pnpm db:seed
+```
+
+```powershell
+# PowerShell
+$env:DATABASE_URL = "seed-check.db"; pnpm db:seed; Remove-Item Env:DATABASE_URL
 ```
 
 The first run must insert the sample data and a second run must skip it. Then delete `seed-check.db` and any `seed-check.db-*` files.

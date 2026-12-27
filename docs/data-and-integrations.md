@@ -35,7 +35,7 @@ Depending on the operation, validate:
 - required names and identifiers
 - image metadata and upload constraints
 
-Reject negative prices, weights, durations, power values, and quantities unless a documented domain rule permits them. Missing optional energy data must pass validation.
+Reject negative prices, durations, power values, and quantities unless a documented domain rule permits them. Spool weight, filament used, and price basis must be greater than zero. Missing optional energy data must pass validation.
 
 Handle missing or deleted related records deliberately. Historical cost data must survive catalog changes and deletions; see the deletion rules in [domain-model-and-costs.md](domain-model-and-costs.md).
 

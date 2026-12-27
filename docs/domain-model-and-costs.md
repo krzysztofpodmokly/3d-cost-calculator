@@ -20,7 +20,7 @@ The digital design, not a physical print. One model may produce many Prints and 
 One physical print run, using exactly one Filament.
 
 - Fields: name, optional Product, Filament, filament used (grams), duration (minutes), print date (defaults to today), notes, cost snapshot.
-- No quantity: weight and duration describe the whole run, and printing the same part twice means two Prints.
+- No quantity: weight and duration describe the whole run, and printing the same 3D Model twice means two Prints.
 - A Print may exist without a Product (tests, prototypes).
 - Failed prints are ordinary Prints and count toward the Product cost, since the material was really used.
 
@@ -85,7 +85,7 @@ Sum of Print costs, component usage costs, and any further cost categories imple
 Optional; a Print is always creatable without energy data. Implement only when a task includes it.
 
 - `energy (kWh) = power (W) × duration (h) / 1000`
-- `energy cost = energy (kWh) × price per kWh`
+- `Energy Estimate = energy (kWh) × price per kWh`
 - Example: 150 W × 5 h = 0.75 kWh; at 1.20 zł/kWh the estimate is 0.90 zł.
 
 Label estimates clearly as estimates. Device/API measurements are future work.
