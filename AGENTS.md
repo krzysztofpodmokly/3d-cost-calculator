@@ -40,10 +40,6 @@ Single-user tool for tracking the production costs of custom 3D-printed LED neon
 
 Issues and specs live in GitHub Issues. Before creating, reading, or updating one, read [docs/agents/issue-tracker.md](docs/agents/issue-tracker.md).
 
-### Triage labels
-
-The five default triage labels. Before labelling an issue, read [docs/agents/triage-labels.md](docs/agents/triage-labels.md).
-
 ### Domain docs
 
 Single-context: root `GLOSSARY.md` and `docs/adr/`. Before exploring the codebase for a skill, or when a decision may conflict with an ADR, read [docs/agents/domain.md](docs/agents/domain.md).
