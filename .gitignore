@@ -55,3 +55,6 @@ next-env.d.ts
 
 # local notes
 *.local.md
+
+# local sample 3MF projects
+/3mf/
