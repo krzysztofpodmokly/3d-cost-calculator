@@ -43,7 +43,7 @@ Handle missing or deleted related records deliberately. Historical cost data mus
 
 Images and Project Files live on disk; the database keeps only their storage keys and metadata.
 
-- All access goes through `lib/storage.ts` (`saveFile`, `openFile`, `deleteFile`), so the backend can change in one place.
+- All access goes through `lib/storage.ts` (`saveFile`, `openFile`, `deleteFile`, `isStorageKey`), so the backend can change in one place.
 - Files go to `STORAGE_DIR`, defaulting to `storage/` (git-ignored). Back it up together with the database.
 - Keys are random and independent of the Product slug, which changes with the name.
 - Save the file first, then write the row; delete the file when that write fails. When replacing or deleting, change the row first, then delete the old file.

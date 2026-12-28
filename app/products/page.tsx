@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { connection } from "next/server";
 import { ProductCard, ProductCardSkeleton } from "@/components/product-card";
 import {
   Empty,
@@ -28,9 +27,7 @@ export default function ProductsPage() {
 }
 
 async function ProductList() {
-  // Without this the synchronous query would run once, during the build.
-  await connection();
-  const products = listProducts();
+  const products = await listProducts();
 
   if (products.length === 0) {
     return (

@@ -1,6 +1,7 @@
 import "server-only";
 
 import { desc } from "drizzle-orm";
+import { connection } from "next/server";
 import { getDb } from "@/db";
 import { prints, products } from "@/db/schema";
 import { sumCosts } from "@/lib/pricing";
@@ -14,11 +15,10 @@ export type ProductListItem = {
   cost: number;
 };
 
-/**
- * Lists all Products, newest first. The query is synchronous, so a page must
- * await `connection()` first or the result is frozen into the build.
- */
-export function listProducts(): ProductListItem[] {
+/** Lists all Products, newest first. */
+export async function listProducts(): Promise<ProductListItem[]> {
+  // Without this the synchronous queries would run once, during the build.
+  await connection();
   const db = getDb();
   const rows = db
     .select({

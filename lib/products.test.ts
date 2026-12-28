@@ -5,6 +5,8 @@ import { listProducts } from "./products";
 
 let testDb: TestDb;
 vi.mock("@/db", () => ({ getDb: () => testDb }));
+// connection() only works inside a Next.js request.
+vi.mock("next/server", () => ({ connection: async () => {} }));
 
 beforeEach(() => {
   testDb = createTestDb();
@@ -51,38 +53,41 @@ function insertPrints(productId: number, costs: number[]) {
 }
 
 describe("listProducts", () => {
-  it("returns nothing when there are no Products", () => {
-    expect(listProducts()).toEqual([]);
+  it("returns nothing when there are no Products", async () => {
+    expect(await listProducts()).toEqual([]);
   });
 
-  it("lists the newest Products first", () => {
+  it("lists the newest Products first", async () => {
     insertProduct("middle", new Date("2026-02-01"));
     insertProduct("newest", new Date("2026-03-01"));
     insertProduct("oldest", new Date("2026-01-01"));
 
-    expect(listProducts().map(({ name }) => name)).toEqual([
+    expect((await listProducts()).map(({ name }) => name)).toEqual([
       "newest",
       "middle",
       "oldest",
     ]);
   });
 
-  it("puts the later of two Products created at the same time first", () => {
+  it("puts the later of two Products created at the same time first", async () => {
     const createdAt = new Date("2026-01-01");
     insertProduct("first", createdAt);
     insertProduct("second", createdAt);
 
-    expect(listProducts().map(({ name }) => name)).toEqual(["second", "first"]);
+    expect((await listProducts()).map(({ name }) => name)).toEqual([
+      "second",
+      "first",
+    ]);
   });
 
-  it("counts Prints and sums their stored costs per Product", () => {
+  it("counts Prints and sums their stored costs per Product", async () => {
     const cafe = insertProduct("cafe", new Date("2026-03-01"));
     const bar = insertProduct("bar", new Date("2026-02-01"));
     insertProduct("empty", new Date("2026-01-01"));
     insertPrints(cafe.id, [377, 1508]);
     insertPrints(bar.id, [250]);
 
-    expect(listProducts()).toEqual([
+    expect(await listProducts()).toEqual([
       {
         id: cafe.id,
         name: "cafe",
