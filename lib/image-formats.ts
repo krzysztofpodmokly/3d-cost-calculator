@@ -28,6 +28,8 @@ export function imageFormatOfKey(key: string): ImageFormat | undefined {
 /** Largest accepted image, in bytes. next.config.ts allows slightly bigger requests. */
 export const maxImageSize = 10 * 1024 * 1024;
 
+export const imageTooLargeMessage = "Zdjęcie może mieć najwyżej 10 MB.";
+
 /** Detects an accepted format from the file's leading bytes, ignoring its name. */
 export function detectImageFormat(bytes: Uint8Array): ImageFormat | undefined {
   // One character per byte, so the signatures can match it as text.
