@@ -124,7 +124,7 @@ describe("getProduct", () => {
       name: "cafe",
       description: null,
       imageKey: "cafe.png",
-      printCount: 0,
+      prints: [],
       cost: 0,
       filamentUsed: 0,
       duration: 0,
@@ -164,16 +164,85 @@ describe("getProduct", () => {
       .run();
 
     expect(await getProduct("cafe")).toMatchObject({
-      printCount: 2,
       cost: 2405,
       filamentUsed: 270.25,
       duration: 382,
     });
   });
 
-  it("keeps the Product Cost when a Catalog Price changes", async () => {
+  it("returns each Print with its Filament, even an archived one", async () => {
+    const cafe = insertProduct("cafe", new Date("2026-01-01"));
+    const filament = insertFilament();
+    testDb.update(filaments).set({ archivedAt: new Date() }).run();
+    const print = {
+      name: "Klips",
+      imageKey: "print.png",
+      quantity: 4,
+      filamentUsed: 42.37,
+      duration: 18,
+      printedAt: new Date("2026-01-02"),
+      notes: "Dysza 0,6",
+      price: 7900,
+      priceBasis: 750,
+      cost: 1785,
+    };
+    const { id } = testDb
+      .insert(prints)
+      .values({ ...print, productId: cafe.id, filamentId: filament.id })
+      .returning()
+      .get();
+
+    expect((await getProduct("cafe"))?.prints).toEqual([
+      {
+        id,
+        ...print,
+        filament: {
+          manufacturer: "Devil Design",
+          name: "PLA",
+          colorName: "White",
+          colorHex: null,
+        },
+      },
+    ]);
+  });
+
+  it("lists Prints in the order they were added", async () => {
+    const cafe = insertProduct("cafe", new Date("2026-01-01"));
+    const filament = insertFilament();
+    const add = (name: string, createdAt: Date) =>
+      testDb
+        .insert(prints)
+        .values({
+          name,
+          createdAt,
+          productId: cafe.id,
+          filamentId: filament.id,
+          imageKey: "print.png",
+          filamentUsed: 10,
+          duration: 30,
+          price: 8900,
+          priceBasis: 1000,
+          cost: 89,
+        })
+        .run();
+    add("last", new Date("2026-03-01"));
+    add("first", new Date("2026-01-01"));
+    add("second", new Date("2026-02-01"));
+    add("third", new Date("2026-02-01"));
+
+    const product = await getProduct("cafe");
+    expect(product?.prints.map(({ name }) => name)).toEqual([
+      "first",
+      "second",
+      "third",
+      "last",
+    ]);
+  });
+
+  it("keeps the costs and Price Snapshots when a Catalog Price changes", async () => {
     const cafe = insertProduct("cafe", new Date("2026-01-01"));
     insertPrints(cafe.id, [377, 1508]);
+    const before = await getProduct("cafe");
 
     const { changes } = testDb
       .update(filaments)
@@ -182,6 +251,7 @@ describe("getProduct", () => {
       .run();
 
     expect(changes).toBe(1);
-    expect(await getProduct("cafe")).toMatchObject({ cost: 1885 });
+    expect(before).toMatchObject({ cost: 1885 });
+    expect(await getProduct("cafe")).toEqual(before);
   });
 });

@@ -15,3 +15,10 @@ export function formatDuration(minutes: number): string {
   if (rest === 0) return `${hours} godz.`;
   return `${hours} godz. ${rest} min`;
 }
+
+const dateFormatter = new Intl.DateTimeFormat("pl-PL", { dateStyle: "long" });
+
+/** Formats a date without its time, e.g. "28 grudnia 2026". */
+export function formatDate(date: Date): string {
+  return dateFormatter.format(date);
+}

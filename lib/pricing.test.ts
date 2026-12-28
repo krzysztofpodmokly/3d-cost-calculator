@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   calculatePrintCost,
   formatPrice,
+  formatPricePerKilogram,
   parsePrice,
   pricePerGram,
   sumCosts,
@@ -107,6 +108,18 @@ describe("calculatePrintCost", () => {
     expect(() => printCost(42, -1, 1000)).toThrow(RangeError);
     expect(() => printCost(42, 8900, 0)).toThrow(RangeError);
     expect(() => printCost(Number.NaN, 8900, 1000)).toThrow(RangeError);
+  });
+});
+
+describe("formatPricePerKilogram", () => {
+  it.each([
+    [8900, 1000, "89,00 zł/kg"],
+    [7900, 750, "105,33 zł/kg"],
+    // 8490 / 850 × 1000 = 9988.235…
+    [8490, 850, "99,88 zł/kg"],
+    [0, 1000, "0,00 zł/kg"],
+  ])("formats %d grosze for %d g as %j", (price, priceBasis, expected) => {
+    expect(formatPricePerKilogram(price, priceBasis)).toBe(expected);
   });
 });
 

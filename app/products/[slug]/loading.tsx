@@ -1,3 +1,4 @@
+import { PrintCardSkeleton } from "@/components/print-card";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export default function Loading() {
@@ -14,6 +15,14 @@ export default function Loading() {
           <Skeleton className="h-6 w-full" />
         </div>
         <Skeleton className="h-44 rounded-xl" />
+      </div>
+      <div className="flex flex-col gap-4 lg:col-span-2">
+        <Skeleton className="h-7 w-24" />
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {Array.from({ length: 3 }, (_, index) => (
+            <PrintCardSkeleton key={index} />
+          ))}
+        </div>
       </div>
     </div>
   );

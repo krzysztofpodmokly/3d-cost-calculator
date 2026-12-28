@@ -2,7 +2,14 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
 import { DeleteProductDialog } from "@/components/delete-product-dialog";
+import { PrintCard } from "@/components/print-card";
 import { EditProductDialog } from "@/components/product-dialog";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@/components/ui/empty";
 import { formatDuration, formatWeight } from "@/lib/format";
 import { formatPrice } from "@/lib/pricing";
 import { getProduct } from "@/lib/products";
@@ -81,13 +88,34 @@ export default async function ProductPage({
               value={formatDuration(product.duration)}
             />
           </dl>
-          {product.printCount === 0 && (
-            <p className="text-sm text-muted-foreground">
-              Ten produkt nie ma jeszcze wydruków.
-            </p>
-          )}
         </section>
       </div>
+      <section
+        aria-labelledby="prints-heading"
+        className="flex flex-col gap-4 lg:col-span-2"
+      >
+        <h2 id="prints-heading" className="text-lg font-semibold">
+          Wydruki
+        </h2>
+        {product.prints.length === 0 ? (
+          <Empty className="border">
+            <EmptyHeader>
+              <EmptyTitle>Brak wydruków</EmptyTitle>
+              <EmptyDescription>
+                Tutaj pojawią się wydruki tego produktu wraz z kosztami.
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        ) : (
+          <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {product.prints.map((print) => (
+              <li key={print.id}>
+                <PrintCard print={print} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }
