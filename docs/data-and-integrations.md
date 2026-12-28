@@ -23,7 +23,7 @@ SQLite through `better-sqlite3` and Drizzle ORM.
 
 ## Validation
 
-Validate on the server before every persisted change; database constraints are the last line, not the validator. Zod is the intended validator and is not installed yet; add it with the first form or Server Action that persists data.
+Validate on the server before every persisted change; database constraints are the last line, not the validator. Validate with Zod, as `app/products/actions.ts` does, and return expected failures as Polish field or form errors instead of throwing.
 
 Depending on the operation, validate:
 
@@ -47,8 +47,8 @@ Images and Project Files live on disk; the database keeps only their storage key
 - Files go to `STORAGE_DIR`, defaulting to `storage/` (git-ignored). Back it up together with the database.
 - Keys are random and independent of the Product slug, which changes with the name.
 - Save the file first, then write the row; delete the file when that write fails. When replacing or deleting, change the row first, then delete the old file.
-- Server Actions accept 1 MB by default. Upload Project Files (up to 100 MB) through a Route Handler and stream them into `saveFile`.
-- `lib/image-formats.ts` lists the accepted image formats. `/images/[key]` serves stored images and nothing else.
+- Server Actions accept 11 MB (`next.config.ts`), enough for one image of up to 10 MB. Upload Project Files (up to 100 MB) through a Route Handler and stream them into `saveFile`.
+- `lib/image-formats.ts` lists the accepted image formats, detects them from file content, and sets the size limit. `/images/[key]` serves stored images and nothing else.
 - Validate file types by content and sizes on the server, handle upload errors, and show useful thumbnails.
 
 ### Project File formats
