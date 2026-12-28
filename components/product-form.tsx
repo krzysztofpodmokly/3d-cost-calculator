@@ -63,7 +63,13 @@ export function ProductForm({
     },
     {}
   );
-  const { fieldErrors, formError } = state;
+  // The result whose image error no longer applies, as another file was chosen.
+  const [staleImageState, setStaleImageState] = useState<ProductFormState>();
+  const { formError } = state;
+  const fieldErrors =
+    state === staleImageState
+      ? { ...state.fieldErrors, image: undefined }
+      : state.fieldErrors;
 
   useEffect(() => {
     formRef.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
@@ -85,6 +91,7 @@ export function ProductForm({
   function handleImageChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     setPreviewUrl(file && URL.createObjectURL(file));
+    if (file) setStaleImageState(state);
   }
 
   /** Connects an input with its label and messages. */
