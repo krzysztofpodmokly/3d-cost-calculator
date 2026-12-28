@@ -71,8 +71,17 @@ export async function deleteFile(key: string): Promise<void> {
   await rm(resolveKey(key), { force: true });
 }
 
+/** Checks the format of a key that comes from outside, such as a URL. */
+export function isStorageKey(key: string): boolean {
+  return keyPattern.test(key);
+}
+
 // Keys may arrive from URLs; the strict pattern keeps paths inside the directory.
 function resolveKey(key: string): string {
-  if (!keyPattern.test(key)) throw new RangeError("Invalid storage key");
-  return path.resolve(process.env.STORAGE_DIR ?? "storage", key);
+  if (!isStorageKey(key)) throw new RangeError("Invalid storage key");
+  // Stored files are runtime data, so keep them out of the build trace.
+  return path.resolve(
+    /* turbopackIgnore: true */ process.env.STORAGE_DIR ?? "storage",
+    key
+  );
 }

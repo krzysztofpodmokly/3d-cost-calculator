@@ -48,6 +48,7 @@ Images and Project Files live on disk; the database keeps only their storage key
 - Keys are random and independent of the Product slug, which changes with the name.
 - Save the file first, then write the row; delete the file when that write fails. When replacing or deleting, change the row first, then delete the old file.
 - Server Actions accept 1 MB by default. Upload Project Files (up to 100 MB) through a Route Handler and stream them into `saveFile`.
+- `lib/image-formats.ts` lists the accepted image formats. `/images/[key]` serves stored images and nothing else.
 - Validate file types by content and sizes on the server, handle upload errors, and show useful thumbnails.
 
 ### Project File formats
