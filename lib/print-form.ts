@@ -1,8 +1,10 @@
-// What the Print dialog and its Server Actions share. The form parses its inputs
+// What the Print dialogs and their Server Actions share. The form parses its inputs
 // with the same functions as the server, so the live cost matches the saved one.
 
 export const saveFailedMessage =
   "Nie udało się zapisać wydruku. Spróbuj ponownie.";
+export const deleteFailedMessage =
+  "Nie udało się usunąć wydruku. Spróbuj ponownie.";
 export const printNotFoundMessage = "Ten wydruk już nie istnieje.";
 
 export type PrintFormState = {
