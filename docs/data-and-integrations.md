@@ -49,6 +49,7 @@ Images and Project Files live on disk; the database keeps only their storage key
 - Save the file first, then write the row; delete the file when that write fails. When replacing or deleting, change the row first, then delete the old file.
 - Server Actions accept 11 MB (`next.config.ts`), enough for one image of up to 10 MB. Upload Project Files (up to 100 MB) through a Route Handler and stream them into `saveFile`.
 - `lib/image-formats.ts` lists the accepted image formats, detects them from file content, and sets the size limit. `/images/[key]` serves stored images and nothing else.
+- `lib/image-upload.ts` validates, stores, and cleans up images in Server Actions; `components/image-field.tsx` is the matching form field. Reuse both for every image.
 - Validate file types by content and sizes on the server, handle upload errors, and show useful thumbnails.
 
 ### Project File formats

@@ -6,15 +6,18 @@ import { eq, ne } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { prints, products, type NewProduct } from "@/db/schema";
-import { detectImageFormat, maxImageSize } from "@/lib/image-formats";
+import {
+  deleteUnusedFiles,
+  imageSchema,
+  replacementImageSchema,
+  withStoredImage,
+} from "@/lib/image-upload";
 import {
   deleteFailedMessage,
-  imageTooLargeMessage,
   saveFailedMessage,
   type ProductFormState,
 } from "@/lib/product-form";
 import { slugify, uniqueSlug } from "@/lib/slug";
-import { deleteFile, saveFile } from "@/lib/storage";
 
 const nameRequired = "Podaj nazwę produktu.";
 const imageRequired = "Dodaj zdjęcie produktu.";
@@ -25,27 +28,13 @@ const productSchema = z.object({
     .string("Nieprawidłowy opis.")
     .trim()
     .transform((description) => description || null),
-  image: z
-    .instanceof(File, { error: imageRequired })
-    // Browsers send an empty file when none was chosen.
-    .refine(({ size }) => size > 0, imageRequired)
-    .refine(({ size }) => size <= maxImageSize, imageTooLargeMessage)
-    .transform(async (file, context) => {
-      const content = new Uint8Array(await file.arrayBuffer());
-      const format = detectImageFormat(content);
-      if (!format) {
-        context.addIssue("Wybierz zdjęcie w formacie JPG, PNG lub WebP.");
-        return z.NEVER;
-      }
-      return { content, extension: format.extension };
-    }),
+  image: imageSchema(imageRequired),
 });
 
 const editedProductSchema = productSchema.extend({
-  image: productSchema.shape.image.optional(),
+  image: replacementImageSchema(imageRequired),
 });
 
-type NewImage = z.output<typeof productSchema>["image"];
 type Transaction = Parameters<
   Parameters<ReturnType<typeof getDb>["transaction"]>[0]
 >[0];
@@ -84,12 +73,7 @@ export async function updateProduct(
   id: number,
   formData: FormData
 ): Promise<ProductFormState> {
-  const { image: file, ...fields } = readForm(formData);
-  const parsed = await editedProductSchema.safeParseAsync({
-    ...fields,
-    // Browsers send an empty file when none was chosen. A missing one is an error.
-    image: file instanceof File && file.size === 0 ? undefined : file,
-  });
+  const parsed = await editedProductSchema.safeParseAsync(readForm(formData));
   if (!parsed.success) {
     return { fieldErrors: z.flattenError(parsed.error).fieldErrors };
   }
@@ -146,20 +130,6 @@ function readForm(formData: FormData) {
     description: formData.get("description"),
     image: formData.get("image"),
   };
-}
-
-/** Stores the image, then writes the row; a failed write deletes the image. */
-async function withStoredImage<T>(
-  image: NewImage,
-  write: (imageKey: string) => T
-): Promise<T> {
-  const { key } = await saveFile(image.content, image.extension);
-  try {
-    return write(key);
-  } catch (error) {
-    await deleteFile(key);
-    throw error;
-  }
 }
 
 /** Inserts a Product under the first free slug for its name and returns the slug. */
@@ -229,15 +199,6 @@ function deleteProductRow(id: number): string[] {
       ...printImages.map(({ key }) => key),
     ];
   });
-}
-
-/** Deletes files no row uses any more. Failures are only logged: a leftover file is harmless. */
-async function deleteUnusedFiles(keys: string[]): Promise<void> {
-  for (const result of await Promise.allSettled(keys.map(deleteFile))) {
-    if (result.status === "rejected") {
-      console.error("Deleting an unused file failed", result.reason);
-    }
-  }
 }
 
 /** Finds the first free slug for a name, ignoring the given Product's own slug. */
