@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { formatDate, formatDuration, formatWeight } from "./format";
+import {
+  formatDate,
+  formatDuration,
+  formatMaterial,
+  formatPrintCount,
+  formatWeight,
+} from "./format";
 
 describe("formatWeight", () => {
   it.each([
@@ -33,5 +39,25 @@ describe("formatDate", () => {
   it("writes the month in Polish and leaves the time out", () => {
     expect(formatDate(new Date(2026, 11, 28, 23, 59))).toBe("28 grudnia 2026");
     expect(formatDate(new Date(2026, 0, 5))).toBe("5 stycznia 2026");
+  });
+});
+
+describe("formatPrintCount", () => {
+  it.each([
+    [0, "0 wydruków"],
+    [1, "1 wydruk"],
+    [2, "2 wydruki"],
+    [5, "5 wydruków"],
+    [12, "12 wydruków"],
+    [22, "22 wydruki"],
+  ])("formats %d as %j", (count, expected) => {
+    expect(formatPrintCount(count)).toBe(expected);
+  });
+});
+
+describe("formatMaterial", () => {
+  it("translates Other and keeps plastic names", () => {
+    expect(formatMaterial("Other")).toBe("Inny");
+    expect(formatMaterial("PETG")).toBe("PETG");
   });
 });
