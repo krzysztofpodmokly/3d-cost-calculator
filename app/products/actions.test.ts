@@ -4,10 +4,10 @@ import path from "node:path";
 import { buffer } from "node:stream/consumers";
 import { eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { products } from "@/db/schema";
+import { filaments, prints, products } from "@/db/schema";
 import { openFile, saveFile } from "@/lib/storage";
 import { createTestDb, type TestDb } from "@/test/setup";
-import { createProduct, updateProduct } from "./actions";
+import { createProduct, deleteProduct, updateProduct } from "./actions";
 
 let testDb: TestDb;
 let directory: string;
@@ -313,5 +313,110 @@ describe("updateProduct", () => {
     });
 
     expect(await readdir(directory)).toEqual([]);
+  });
+});
+
+describe("deleteProduct", () => {
+  /** Adds a Product with a Project File and two Prints; returns all its file keys. */
+  async function addFullProduct(slug: string) {
+    const [image, projectFile, ...printImages] = await Promise.all(
+      ["png", "3mf", "png", "jpg"].map((extension) => saveFile(png, extension))
+    );
+    const product = testDb
+      .insert(products)
+      .values({
+        name: slug,
+        slug,
+        imageKey: image.key,
+        projectFileKey: projectFile.key,
+        projectFileName: "neon.3mf",
+        projectFileFormat: "3mf",
+        projectFileSize: projectFile.size,
+      })
+      .returning()
+      .get();
+    const filament = testDb
+      .insert(filaments)
+      .values({
+        manufacturer: "Devil Design",
+        name: "PLA",
+        material: "PLA",
+        colorName: "White",
+        spoolWeight: 1000,
+        spoolPrice: 8900,
+      })
+      .returning()
+      .get();
+    testDb
+      .insert(prints)
+      .values(
+        printImages.map(({ key }) => ({
+          name: "Podstawa",
+          productId: product.id,
+          filamentId: filament.id,
+          imageKey: key,
+          filamentUsed: 10,
+          duration: 30,
+          price: 8900,
+          priceBasis: 1000,
+          cost: 89,
+        }))
+      )
+      .run();
+    const keys = [image, projectFile, ...printImages].map(({ key }) => key);
+    return { product, keys };
+  }
+
+  const readAll = () => ({
+    products: testDb.select().from(products).all(),
+    prints: testDb.select().from(prints).all(),
+  });
+
+  it("deletes the Product, its Prints, and their files, and nothing else", async () => {
+    const other = await addFullProduct("other");
+    const before = readAll();
+    const { product } = await addFullProduct("neon");
+
+    await expect(deleteProduct(product.id)).rejects.toThrow(
+      new Error("Redirected to /products")
+    );
+
+    expect(readAll()).toEqual(before);
+    expect((await readdir(directory)).sort()).toEqual(other.keys.sort());
+  });
+
+  it("keeps everything when the database delete fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { product, keys } = await addFullProduct("neon");
+    const before = readAll();
+    testDb.run(
+      sql`create trigger fail before delete on products begin select raise(abort, 'disk full'); end`
+    );
+
+    expect(await deleteProduct(product.id)).toEqual({
+      error: "Nie udało się usunąć produktu. Spróbuj ponownie.",
+    });
+
+    expect(readAll()).toEqual(before);
+    expect((await readdir(directory)).sort()).toEqual(keys.sort());
+  });
+
+  it("logs a file that cannot be deleted and still deletes the rest", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { product } = await addFullProduct("neon");
+    // A directory in place of the file makes the deletion fail.
+    const image = path.join(directory, product.imageKey);
+    await rm(image);
+    await mkdir(image);
+
+    await expect(deleteProduct(product.id)).rejects.toThrow("Redirected");
+
+    expect(readAll()).toEqual({ products: [], prints: [] });
+    expect(await readdir(directory)).toEqual([product.imageKey]);
+    expect(log).toHaveBeenCalledOnce();
+  });
+
+  it("opens the list when the Product is already gone", async () => {
+    await expect(deleteProduct(1)).rejects.toThrow("Redirected to /products");
   });
 });

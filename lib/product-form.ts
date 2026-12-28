@@ -1,8 +1,10 @@
-// What the Product form and its Server Actions share.
+// What the Product dialogs and their Server Actions share.
 
 export const imageTooLargeMessage = "Zdjęcie może mieć najwyżej 10 MB.";
 export const saveFailedMessage =
   "Nie udało się zapisać produktu. Spróbuj ponownie.";
+export const deleteFailedMessage =
+  "Nie udało się usunąć produktu. Spróbuj ponownie.";
 
 export type ProductFormState = {
   fieldErrors?: { name?: string[]; description?: string[]; image?: string[] };
