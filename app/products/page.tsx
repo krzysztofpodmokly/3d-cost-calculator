@@ -1,8 +1,10 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
+import { AddProductDialog } from "@/components/add-product-dialog";
 import { ProductCard, ProductCardSkeleton } from "@/components/product-card";
 import {
   Empty,
+  EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
@@ -18,7 +20,10 @@ const gridClassName = "grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";
 export default function ProductsPage() {
   return (
     <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Produkty</h1>
+      <div className="flex items-center justify-between gap-4">
+        <h1 className="text-2xl font-semibold tracking-tight">Produkty</h1>
+        <AddProductDialog />
+      </div>
       <Suspense fallback={<ProductListSkeleton />}>
         <ProductList />
       </Suspense>
@@ -38,6 +43,9 @@ async function ProductList() {
             Tutaj pojawią się Twoje produkty wraz z kosztami produkcji.
           </EmptyDescription>
         </EmptyHeader>
+        <EmptyContent>
+          <AddProductDialog />
+        </EmptyContent>
       </Empty>
     );
   }
