@@ -36,6 +36,18 @@ export function pricePerGram(price: number, priceBasis: number): number {
 }
 
 /**
+ * Formats a filament price per kilogram for display, rounded half up to a whole
+ * grosz, e.g. 8490 for 850 g → "99,88 zł/kg".
+ */
+export function formatPricePerKilogram(
+  price: number,
+  priceBasis: number
+): string {
+  const exact = pricePerGram(price, priceBasis) * 1000;
+  return `${formatPrice(roundHalfUp(exact))}/kg`;
+}
+
+/**
  * Filament cost of a print in grosze:
  * `filamentUsed × quantity × price / priceBasis`, rounded half up to a whole
  * grosz. `filamentUsed` is grams per piece. Rounding happens only here, once,
@@ -55,8 +67,7 @@ export function calculatePrintCost({
   assertPositive(filamentUsed, "filamentUsed");
   assertPositiveInteger(quantity, "quantity");
   const exact = filamentUsed * quantity * pricePerGram(price, priceBasis);
-  // Trim floating-point noise (e.g. 0.49999999997) before rounding half up.
-  return Math.round(Number(exact.toFixed(6)));
+  return roundHalfUp(exact);
 }
 
 /** Sums amounts in grosze, e.g. the print costs of a product. */
@@ -65,6 +76,11 @@ export function sumCosts(costs: readonly number[]): number {
     assertInteger(cost, "cost");
     return total + cost;
   }, 0);
+}
+
+function roundHalfUp(amount: number): number {
+  // Trim floating-point noise (e.g. 0.49999999997) before rounding.
+  return Math.round(Number(amount.toFixed(6)));
 }
 
 function assertInteger(value: number, name: string) {

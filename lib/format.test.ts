@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDuration, formatWeight } from "./format";
+import { formatDate, formatDuration, formatWeight } from "./format";
 
 describe("formatWeight", () => {
   it.each([
@@ -26,5 +26,12 @@ describe("formatDuration", () => {
     [1505, "25 godz. 5 min"],
   ])("formats %d minutes as %j", (minutes, expected) => {
     expect(formatDuration(minutes)).toBe(expected);
+  });
+});
+
+describe("formatDate", () => {
+  it("writes the month in Polish and leaves the time out", () => {
+    expect(formatDate(new Date(2026, 11, 28, 23, 59))).toBe("28 grudnia 2026");
+    expect(formatDate(new Date(2026, 0, 5))).toBe("5 stycznia 2026");
   });
 });

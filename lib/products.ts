@@ -1,10 +1,16 @@
 import "server-only";
 
 import { cache } from "react";
-import { desc, eq } from "drizzle-orm";
+import { asc, desc, eq } from "drizzle-orm";
 import { connection } from "next/server";
 import { getDb } from "@/db";
-import { prints, products } from "@/db/schema";
+import {
+  filaments,
+  prints,
+  products,
+  type Filament,
+  type Print,
+} from "@/db/schema";
 import { sumCosts } from "@/lib/pricing";
 
 export type ProductListItem = {
@@ -49,12 +55,31 @@ export async function listProducts(): Promise<ProductListItem[]> {
   });
 }
 
+/** A Print with what its card shows; `cost` covers all pieces. */
+export type PrintDetails = Pick<
+  Print,
+  | "id"
+  | "name"
+  | "imageKey"
+  | "quantity"
+  | "filamentUsed"
+  | "duration"
+  | "printedAt"
+  | "notes"
+  | "price"
+  | "priceBasis"
+  | "cost"
+> & {
+  filament: Pick<Filament, "manufacturer" | "name" | "colorName" | "colorHex">;
+};
+
 export type ProductDetails = {
   id: number;
   name: string;
   description: string | null;
   imageKey: string;
-  printCount: number;
+  /** In the order they were added. */
+  prints: PrintDetails[];
   /** Product Cost in grosze. */
   cost: number;
   /** Grams of filament used by all pieces of all Prints. */
@@ -64,7 +89,7 @@ export type ProductDetails = {
 };
 
 /**
- * Reads one Product with its totals, or undefined for an unknown slug.
+ * Reads one Product with its Prints and totals, or undefined for an unknown slug.
  * Cached per request, because the page and its metadata both need it.
  */
 export const getProduct = cache(
@@ -83,15 +108,30 @@ export const getProduct = cache(
       .get();
     if (!product) return undefined;
 
-    const rows = db
+    const rows: PrintDetails[] = db
       .select({
+        id: prints.id,
+        name: prints.name,
+        imageKey: prints.imageKey,
         quantity: prints.quantity,
         filamentUsed: prints.filamentUsed,
         duration: prints.duration,
+        printedAt: prints.printedAt,
+        notes: prints.notes,
+        price: prints.price,
+        priceBasis: prints.priceBasis,
         cost: prints.cost,
+        filament: {
+          manufacturer: filaments.manufacturer,
+          name: filaments.name,
+          colorName: filaments.colorName,
+          colorHex: filaments.colorHex,
+        },
       })
       .from(prints)
+      .innerJoin(filaments, eq(prints.filamentId, filaments.id))
       .where(eq(prints.productId, product.id))
+      .orderBy(asc(prints.createdAt), asc(prints.id))
       .all();
 
     // Weight and duration are stored per piece; the stored cost covers all pieces.
@@ -104,7 +144,7 @@ export const getProduct = cache(
 
     return {
       ...product,
-      printCount: rows.length,
+      prints: rows,
       cost: sumCosts(rows.map(({ cost }) => cost)),
       filamentUsed,
       duration,
