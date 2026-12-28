@@ -3,13 +3,16 @@ import Image from "next/image";
 import { notFound } from "next/navigation";
 import { DeleteProductDialog } from "@/components/delete-product-dialog";
 import { PrintCard } from "@/components/print-card";
+import { AddPrintDialog } from "@/components/print-dialog";
 import { EditProductDialog } from "@/components/product-dialog";
 import {
   Empty,
+  EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
 } from "@/components/ui/empty";
+import { listSelectableFilaments } from "@/lib/filaments";
 import { formatDuration, formatWeight } from "@/lib/format";
 import { formatPrice } from "@/lib/pricing";
 import { getProduct } from "@/lib/products";
@@ -30,6 +33,9 @@ export default async function ProductPage({
   const { slug } = await params;
   const product = await getProduct(slug);
   if (!product) notFound();
+  const filaments = await listSelectableFilaments();
+  // Unique, as Next.js may keep other Product pages hidden in the document.
+  const addPrintId = `add-print-${product.id}`;
 
   return (
     <div className="grid content-start gap-6 p-4 md:p-6 lg:grid-cols-2">
@@ -94,9 +100,16 @@ export default async function ProductPage({
         aria-labelledby="prints-heading"
         className="flex flex-col gap-4 lg:col-span-2"
       >
-        <h2 id="prints-heading" className="text-lg font-semibold">
-          Wydruki
-        </h2>
+        <div className="flex items-center justify-between gap-4">
+          <h2 id="prints-heading" className="text-lg font-semibold">
+            Wydruki
+          </h2>
+          <AddPrintDialog
+            id={addPrintId}
+            productId={product.id}
+            filaments={filaments}
+          />
+        </div>
         {product.prints.length === 0 ? (
           <Empty className="border">
             <EmptyHeader>
@@ -105,6 +118,14 @@ export default async function ProductPage({
                 Tutaj pojawią się wydruki tego produktu wraz z kosztami.
               </EmptyDescription>
             </EmptyHeader>
+            <EmptyContent>
+              <AddPrintDialog
+                productId={product.id}
+                filaments={filaments}
+                // The first Print replaces the empty state.
+                focusAfterRemoval={addPrintId}
+              />
+            </EmptyContent>
           </Empty>
         ) : (
           <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">

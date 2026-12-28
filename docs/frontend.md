@@ -23,6 +23,7 @@ The application should feel like a professional, practical production tool rathe
 - Use thumbnails for Products, Prints, and Components where they help identify physical items.
 - Make cost breakdowns easy to scan and trace to individual records; mark overridden prices visibly.
 - Provide loading, empty, error, and form-validation states.
+- Build forms in dialogs from `components/form-dialog.tsx`, which handles saving, errors, focus, and closing.
 - Group related form fields and make cost inputs and calculated values understandable; show a recalculated cost before saving an edit.
 - Keep important workflows usable on desktop and narrow screens.
 

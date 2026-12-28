@@ -5,6 +5,8 @@ export const saveFailedMessage =
 export const deleteFailedMessage =
   "Nie udało się usunąć produktu. Spróbuj ponownie.";
 
+export const productNotFoundMessage = "Ten produkt już nie istnieje.";
+
 export type ProductFormState = {
   fieldErrors?: { name?: string[]; description?: string[]; image?: string[] };
   /** A failure that concerns no single field. */

@@ -17,7 +17,10 @@ export default function Loading() {
         <Skeleton className="h-44 rounded-xl" />
       </div>
       <div className="flex flex-col gap-4 lg:col-span-2">
-        <Skeleton className="h-7 w-24" />
+        <div className="flex items-center justify-between gap-4">
+          <Skeleton className="h-7 w-24" />
+          <Skeleton className="h-8 w-32" />
+        </div>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 3 }, (_, index) => (
             <PrintCardSkeleton key={index} />
