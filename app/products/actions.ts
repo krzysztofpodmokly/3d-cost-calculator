@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { products } from "@/db/schema";
+import { products, type NewProduct } from "@/db/schema";
 import { detectImageFormat, maxImageSize } from "@/lib/image-formats";
 import {
   imageTooLargeMessage,
@@ -73,10 +73,7 @@ export async function createProduct(
 
 /** Inserts a Product under the first free slug for its name and returns the slug. */
 function insertProduct(
-  product: Pick<
-    typeof products.$inferInsert,
-    "name" | "description" | "imageKey"
-  >
+  product: Pick<NewProduct, "name" | "description" | "imageKey">
 ): string {
   return getDb().transaction((tx) => {
     const taken = tx.select({ slug: products.slug }).from(products).all();

@@ -44,13 +44,17 @@ export function ProductForm({
   const [previewUrl, setPreviewUrl] = useState<string>();
   const [state, submit, pending] = useActionState(
     async (_previous: ProductFormState, formData: FormData) => {
-      // The server cannot answer a request over its body limit, so check here too.
+      // The server cannot answer a request over its body limit, so leave out an
+      // image that is too large; the server still checks the other fields.
       const image = formData.get("image");
-      if (image instanceof File && image.size > maxImageSize) {
-        return { fieldErrors: { image: [imageTooLargeMessage] } };
-      }
+      const tooLarge = image instanceof File && image.size > maxImageSize;
+      if (tooLarge) formData.delete("image");
       try {
-        return await action(formData);
+        const result = await action(formData);
+        if (!tooLarge) return result;
+        return {
+          fieldErrors: { ...result.fieldErrors, image: [imageTooLargeMessage] },
+        };
       } catch (error) {
         // Lets the action's redirect through.
         unstable_rethrow(error);
@@ -148,7 +152,8 @@ export function ProductForm({
           </FieldError>
         </Field>
       </FieldGroup>
-      <FieldError>{formError}</FieldError>
+      {/* Removed while saving, so a repeated failure is announced again. */}
+      {!pending && <FieldError>{formError}</FieldError>}
       <DialogFooter>
         <Button
           type="submit"
