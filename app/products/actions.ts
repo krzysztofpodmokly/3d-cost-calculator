@@ -5,9 +5,10 @@ import { redirect } from "next/navigation";
 import { eq, ne } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { products, type NewProduct } from "@/db/schema";
+import { prints, products, type NewProduct } from "@/db/schema";
 import { detectImageFormat, maxImageSize } from "@/lib/image-formats";
 import {
+  deleteFailedMessage,
   imageTooLargeMessage,
   saveFailedMessage,
   type ProductFormState,
@@ -110,20 +111,33 @@ export async function updateProduct(
     return { formError: saveFailedMessage };
   }
 
-  if (image) {
-    try {
-      await deleteFile(previous.imageKey);
-    } catch (error) {
-      // The Product is already saved, and a leftover file is harmless.
-      console.error("Deleting a replaced image failed", error);
-    }
-  }
+  if (image) await deleteUnusedFiles([previous.imageKey]);
 
   revalidatePath("/products");
   revalidatePath("/products/[slug]", "page");
   // The old address no longer exists, so keep it out of the history.
   if (slug !== previous.slug) redirect(`/products/${slug}`, "replace");
   return { saved: true };
+}
+
+/**
+ * Deletes a Product with its Prints and all their files, then opens the list.
+ * A Product that is already gone counts as deleted.
+ */
+export async function deleteProduct(id: number): Promise<{ error: string }> {
+  let fileKeys: string[];
+  try {
+    fileKeys = deleteProductRow(id);
+  } catch (error) {
+    console.error("Deleting a Product failed", error);
+    return { error: deleteFailedMessage };
+  }
+  await deleteUnusedFiles(fileKeys);
+
+  revalidatePath("/products");
+  revalidatePath("/products/[slug]", "page");
+  // The Product's address no longer exists, so keep it out of the history.
+  redirect("/products", "replace");
 }
 
 function readForm(formData: FormData) {
@@ -188,6 +202,42 @@ function updateProductRow(
       .run();
     return { previous, slug };
   });
+}
+
+/** Deletes a Product with its Prints and returns the keys of all their files. */
+function deleteProductRow(id: number): string[] {
+  return getDb().transaction((tx) => {
+    // Read before the delete, because the cascade removes the Prints.
+    const printImages = tx
+      .select({ key: prints.imageKey })
+      .from(prints)
+      .where(eq(prints.productId, id))
+      .all();
+    const product = tx
+      .delete(products)
+      .where(eq(products.id, id))
+      .returning({
+        imageKey: products.imageKey,
+        projectFileKey: products.projectFileKey,
+      })
+      .get();
+    if (!product) return [];
+
+    return [
+      product.imageKey,
+      ...(product.projectFileKey ? [product.projectFileKey] : []),
+      ...printImages.map(({ key }) => key),
+    ];
+  });
+}
+
+/** Deletes files no row uses any more. Failures are only logged: a leftover file is harmless. */
+async function deleteUnusedFiles(keys: string[]): Promise<void> {
+  for (const result of await Promise.allSettled(keys.map(deleteFile))) {
+    if (result.status === "rejected") {
+      console.error("Deleting an unused file failed", result.reason);
+    }
+  }
 }
 
 /** Finds the first free slug for a name, ignoring the given Product's own slug. */
