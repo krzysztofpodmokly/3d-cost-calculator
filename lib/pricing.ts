@@ -36,16 +36,25 @@ export function pricePerGram(price: number, priceBasis: number): number {
 }
 
 /**
- * Filament cost of a print in grosze: `filamentUsed × price / priceBasis`,
- * rounded half up to a whole grosz. Rounding happens only here, once.
+ * Filament cost of a print in grosze:
+ * `filamentUsed × quantity × price / priceBasis`, rounded half up to a whole
+ * grosz. `filamentUsed` is grams per piece. Rounding happens only here, once,
+ * so the cost of one piece times the quantity may differ by a few grosze.
  */
-export function calculatePrintCost(
-  filamentUsed: number,
-  price: number,
-  priceBasis: number
-): number {
+export function calculatePrintCost({
+  filamentUsed,
+  quantity,
+  price,
+  priceBasis,
+}: {
+  filamentUsed: number;
+  quantity: number;
+  price: number;
+  priceBasis: number;
+}): number {
   assertPositive(filamentUsed, "filamentUsed");
-  const exact = filamentUsed * pricePerGram(price, priceBasis);
+  assertPositiveInteger(quantity, "quantity");
+  const exact = filamentUsed * quantity * pricePerGram(price, priceBasis);
   // Trim floating-point noise (e.g. 0.49999999997) before rounding half up.
   return Math.round(Number(exact.toFixed(6)));
 }
@@ -61,6 +70,12 @@ export function sumCosts(costs: readonly number[]): number {
 function assertInteger(value: number, name: string) {
   if (!Number.isInteger(value)) {
     throw new RangeError(`${name} must be an integer amount in grosze`);
+  }
+}
+
+function assertPositiveInteger(value: number, name: string) {
+  if (!Number.isInteger(value) || value <= 0) {
+    throw new RangeError(`${name} must be a positive integer`);
   }
 }
 

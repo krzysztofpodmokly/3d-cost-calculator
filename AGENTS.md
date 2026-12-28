@@ -28,6 +28,7 @@ Single-user tool for tracking the production costs of custom 3D-printed LED neon
 
 - `db/schema.ts`: source of truth for the database; the files in `drizzle/` are generated from it, never hand-edited.
 - `scripts/seed.ts`: sample data, inserted by `pnpm db:seed` into an empty database only. Update it when a schema change affects the sample rows.
+- `lib/storage.ts`: the only access to stored files (images, Project Files).
 - `test/setup.ts`: `createTestDb()` builds the in-memory test database from the committed migrations.
 
 ## Commands

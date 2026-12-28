@@ -44,6 +44,9 @@ next-env.d.ts
 /data.db
 /data.db-*
 
+# local uploaded files
+/storage/
+
 # local Claude Code settings
 .claude/settings.local.json
 

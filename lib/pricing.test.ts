@@ -59,40 +59,54 @@ describe("pricePerGram", () => {
 });
 
 describe("calculatePrintCost", () => {
+  const printCost = (
+    filamentUsed: number,
+    price: number,
+    priceBasis: number,
+    quantity = 1
+  ) => calculatePrintCost({ filamentUsed, quantity, price, priceBasis });
+
+  it("multiplies by quantity before rounding once", () => {
+    // 42 × 8.9 = 373.8 → 374 for one, 1495.2 → 1495 for four (not 4 × 374)
+    expect(printCost(42, 8900, 1000, 4)).toBe(1495);
+  });
+
+  it.each([0, -1, 1.5, Number.NaN])("rejects quantity %s", (quantity) => {
+    expect(() => printCost(42, 8900, 1000, quantity)).toThrow(RangeError);
+  });
+
   it("matches the documented example: 42 g of an 89 zł / 1000 g spool", () => {
     // 42 × 8.9 = 373.8 grosze → 374 grosze (3,74 zł)
-    expect(calculatePrintCost(42, 8900, 1000)).toBe(374);
+    expect(printCost(42, 8900, 1000)).toBe(374);
   });
 
   it("handles fractional grams from the slicer", () => {
     // 42.37 × 8.9 = 377.093 → 377
-    expect(calculatePrintCost(42.37, 8900, 1000)).toBe(377);
+    expect(printCost(42.37, 8900, 1000)).toBe(377);
   });
 
   it("uses the snapshot basis weight, not 1000 g", () => {
     // 42 × 7900 / 750 = 442.4 → 442
-    expect(calculatePrintCost(42, 7900, 750)).toBe(442);
+    expect(printCost(42, 7900, 750)).toBe(442);
   });
 
   it("rounds exact halves up despite floating-point noise", () => {
     // 1.005 × (1000 / 10) is 100.49999999999999 in float math; must round to 101
-    expect(calculatePrintCost(0.5, 1, 1)).toBe(1);
-    expect(calculatePrintCost(100.5, 100, 100)).toBe(101);
-    expect(calculatePrintCost(1.005, 1000, 10)).toBe(101);
+    expect(printCost(0.5, 1, 1)).toBe(1);
+    expect(printCost(100.5, 100, 100)).toBe(101);
+    expect(printCost(1.005, 1000, 10)).toBe(101);
   });
 
   it("allows a free filament", () => {
-    expect(calculatePrintCost(42, 0, 1000)).toBe(0);
+    expect(printCost(42, 0, 1000)).toBe(0);
   });
 
   it("rejects non-positive filament usage and invalid prices", () => {
-    expect(() => calculatePrintCost(0, 8900, 1000)).toThrow(RangeError);
-    expect(() => calculatePrintCost(-1, 8900, 1000)).toThrow(RangeError);
-    expect(() => calculatePrintCost(42, -1, 1000)).toThrow(RangeError);
-    expect(() => calculatePrintCost(42, 8900, 0)).toThrow(RangeError);
-    expect(() => calculatePrintCost(Number.NaN, 8900, 1000)).toThrow(
-      RangeError
-    );
+    expect(() => printCost(0, 8900, 1000)).toThrow(RangeError);
+    expect(() => printCost(-1, 8900, 1000)).toThrow(RangeError);
+    expect(() => printCost(42, -1, 1000)).toThrow(RangeError);
+    expect(() => printCost(42, 8900, 0)).toThrow(RangeError);
+    expect(() => printCost(Number.NaN, 8900, 1000)).toThrow(RangeError);
   });
 });
 

@@ -7,6 +7,7 @@ import {
   products,
   type NewFilament,
   type NewPrint,
+  type NewProduct,
 } from "./schema";
 
 let db: TestDb;
@@ -28,12 +29,31 @@ function insertFilament(values: Partial<NewFilament> = {}) {
     .get();
 }
 
-function insertPrint(filamentId: number, values: Partial<NewPrint> = {}) {
+function insertProduct(values: Partial<NewProduct> = {}) {
+  return db
+    .insert(products)
+    .values({
+      name: "Neon Kawa",
+      slug: "neon-kawa",
+      imageKey: "product.png",
+      ...values,
+    })
+    .returning()
+    .get();
+}
+
+function insertPrint(
+  productId: number,
+  filamentId: number,
+  values: Partial<NewPrint> = {}
+) {
   return db
     .insert(prints)
     .values({
       name: "Letter K",
+      productId,
       filamentId,
+      imageKey: "print.png",
       filamentUsed: 42,
       duration: 95,
       price: 8900,
@@ -72,7 +92,7 @@ describe("filaments", () => {
 
   it("cannot be deleted while a print uses it", () => {
     const { id } = insertFilament();
-    insertPrint(id);
+    insertPrint(insertProduct().id, id);
     expect(() =>
       db.delete(filaments).where(eq(filaments.id, id)).run()
     ).toThrow(/FOREIGN KEY constraint failed/);
@@ -87,47 +107,98 @@ describe("filaments", () => {
 
 describe("products", () => {
   it("requires a unique slug", () => {
-    db.insert(products).values({ name: "Neon Kawa", slug: "neon-kawa" }).run();
-    expect(() =>
-      db.insert(products).values({ name: "Neon Kawa", slug: "neon-kawa" }).run()
-    ).toThrow(/UNIQUE constraint failed/);
+    insertProduct();
+    expect(() => insertProduct()).toThrow(/UNIQUE constraint failed/);
   });
 
-  it("keeps its prints as unassigned when deleted", () => {
-    const product = db
-      .insert(products)
-      .values({ name: "Neon Kawa", slug: "neon-kawa" })
-      .returning()
-      .get();
+  it("deletes only its own prints when deleted", () => {
     const { id: filamentId } = insertFilament();
-    const print = insertPrint(filamentId, { productId: product.id });
+    const deleted = insertProduct();
+    const kept = insertProduct({ slug: "neon-kawa-2" });
+    insertPrint(deleted.id, filamentId);
+    const keptPrint = insertPrint(kept.id, filamentId);
 
-    db.delete(products).where(eq(products.id, product.id)).run();
+    db.delete(products).where(eq(products.id, deleted.id)).run();
 
-    const remaining = db
-      .select()
-      .from(prints)
-      .where(eq(prints.id, print.id))
-      .get();
-    expect(remaining?.productId).toBeNull();
-    expect(remaining?.cost).toBe(374);
+    expect(db.select().from(prints).all()).toEqual([keptPrint]);
+    expect(db.select().from(filaments).all()).toHaveLength(1);
+  });
+
+  it("requires an image", () => {
+    expect(() =>
+      insertProduct({ imageKey: null as unknown as string })
+    ).toThrow(/NOT NULL constraint failed/);
+  });
+
+  const projectFile = {
+    projectFileKey: "project.3mf",
+    projectFileName: "Neon Kawa.3mf",
+    projectFileFormat: "3mf",
+    projectFileSize: 1024,
+  };
+
+  it("has an optional project file in any format", () => {
+    expect(insertProduct().projectFileKey).toBeNull();
+    expect(insertProduct({ ...projectFile, slug: "with-3mf" })).toMatchObject(
+      projectFile
+    );
+    expect(
+      insertProduct({
+        ...projectFile,
+        projectFileFormat: "glb",
+        slug: "with-glb",
+      }).projectFileFormat
+    ).toBe("glb");
+  });
+
+  it.each([
+    ["without a key", { projectFileKey: null }],
+    ["without a name", { projectFileName: null }],
+    ["without a format", { projectFileFormat: null }],
+    ["without a size", { projectFileSize: null }],
+    ["with zero size", { projectFileSize: 0 }],
+  ])("rejects a project file %s", (_label, values) => {
+    expect(() => insertProduct({ ...projectFile, ...values })).toThrow(
+      /CHECK constraint failed/
+    );
   });
 });
 
 describe("prints", () => {
-  it("may exist without a product and defaults to catalog price", () => {
+  let productId: number;
+
+  beforeEach(() => {
+    productId = insertProduct().id;
+  });
+
+  it("defaults to one piece at the catalog price", () => {
     const { id } = insertFilament();
-    const print = insertPrint(id);
-    expect(print.productId).toBeNull();
+    const print = insertPrint(productId, id);
+    expect(print.quantity).toBe(1);
     expect(print.priceOverridden).toBe(false);
     expect(print.printedAt).toBeInstanceOf(Date);
   });
 
-  it("rejects a missing filament", () => {
-    expect(() => insertPrint(999)).toThrow(/FOREIGN KEY constraint failed/);
+  it("rejects a missing filament or product", () => {
+    const { id } = insertFilament();
+    expect(() => insertPrint(productId, 999)).toThrow(
+      /FOREIGN KEY constraint failed/
+    );
+    expect(() => insertPrint(999, id)).toThrow(/FOREIGN KEY constraint failed/);
   });
 
   it.each([
+    ["product", { productId: null as unknown as number }],
+    ["image", { imageKey: null as unknown as string }],
+  ])("requires a %s", (_label, values) => {
+    const { id } = insertFilament();
+    expect(() => insertPrint(productId, id, values)).toThrow(
+      /NOT NULL constraint failed/
+    );
+  });
+
+  it.each([
+    ["zero quantity", { quantity: 0 }],
     ["zero filament used", { filamentUsed: 0 }],
     ["negative duration", { duration: -1 }],
     ["negative price", { price: -1 }],
@@ -135,12 +206,14 @@ describe("prints", () => {
     ["negative cost", { cost: -1 }],
   ])("rejects %s", (_label, values) => {
     const { id } = insertFilament();
-    expect(() => insertPrint(id, values)).toThrow(/CHECK constraint failed/);
+    expect(() => insertPrint(productId, id, values)).toThrow(
+      /CHECK constraint failed/
+    );
   });
 
   it("keeps its snapshot when the catalog price changes", () => {
     const { id } = insertFilament();
-    const print = insertPrint(id);
+    const print = insertPrint(productId, id);
 
     db.update(filaments)
       .set({ spoolPrice: 9900 })

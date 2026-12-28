@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "92766938-2c18-4e20-9d05-a752106adc05",
+  "id": "21dc1d51-fb9f-42e1-be34-4211fdceff2a",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "filaments": {
@@ -139,7 +139,7 @@
           "name": "product_id",
           "type": "integer",
           "primaryKey": false,
-          "notNull": false,
+          "notNull": true,
           "autoincrement": false
         },
         "filament_id": {
@@ -148,6 +148,21 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
+        },
+        "image_key": {
+          "name": "image_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "quantity": {
+          "name": "quantity",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 1
         },
         "filament_used": {
           "name": "filament_used",
@@ -248,7 +263,7 @@
           "columnsTo": [
             "id"
           ],
-          "onDelete": "set null",
+          "onDelete": "cascade",
           "onUpdate": "no action"
         },
         "prints_filament_id_filaments_id_fk": {
@@ -268,6 +283,10 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {
+        "prints_quantity_check": {
+          "name": "prints_quantity_check",
+          "value": "\"prints\".\"quantity\" > 0"
+        },
         "prints_filament_used_check": {
           "name": "prints_filament_used_check",
           "value": "\"prints\".\"filament_used\" > 0"
@@ -321,6 +340,41 @@
           "notNull": false,
           "autoincrement": false
         },
+        "image_key": {
+          "name": "image_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "project_file_key": {
+          "name": "project_file_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "project_file_name": {
+          "name": "project_file_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "project_file_format": {
+          "name": "project_file_format",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "project_file_size": {
+          "name": "project_file_size",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "integer",
@@ -348,7 +402,16 @@
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
-      "checkConstraints": {}
+      "checkConstraints": {
+        "products_project_file_check": {
+          "name": "products_project_file_check",
+          "value": "(\"products\".\"project_file_key\" is null) = (\"products\".\"project_file_name\" is null) and (\"products\".\"project_file_key\" is null) = (\"products\".\"project_file_format\" is null) and (\"products\".\"project_file_key\" is null) = (\"products\".\"project_file_size\" is null)"
+        },
+        "products_project_file_size_check": {
+          "name": "products_project_file_size_check",
+          "value": "\"products\".\"project_file_size\" > 0"
+        }
+      }
     }
   },
   "views": {},
