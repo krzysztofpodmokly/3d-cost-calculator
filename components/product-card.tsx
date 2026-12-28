@@ -1,17 +1,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Skeleton } from "@/components/ui/skeleton";
+import { formatPrintCount } from "@/lib/format";
 import { formatPrice } from "@/lib/pricing";
 import type { ProductListItem } from "@/lib/products";
-
-const pluralRules = new Intl.PluralRules("pl-PL");
-
-function formatPrintCount(count: number): string {
-  const category = pluralRules.select(count);
-  if (category === "one") return `${count} wydruk`;
-  if (category === "few") return `${count} wydruki`;
-  return `${count} wydruków`;
-}
 
 export function ProductCard({ product }: { product: ProductListItem }) {
   return (

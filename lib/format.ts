@@ -1,3 +1,5 @@
+import type { FilamentMaterial } from "@/db/schema";
+
 const weightFormatter = new Intl.NumberFormat("pl-PL", {
   maximumFractionDigits: 2,
 });
@@ -21,4 +23,19 @@ const dateFormatter = new Intl.DateTimeFormat("pl-PL", { dateStyle: "long" });
 /** Formats a date without its time, e.g. "28 grudnia 2026". */
 export function formatDate(date: Date): string {
   return dateFormatter.format(date);
+}
+
+const pluralRules = new Intl.PluralRules("pl-PL");
+
+/** Formats a number of Prints for display, e.g. 2 → "2 wydruki". */
+export function formatPrintCount(count: number): string {
+  const category = pluralRules.select(count);
+  if (category === "one") return `${count} wydruk`;
+  if (category === "few") return `${count} wydruki`;
+  return `${count} wydruków`;
+}
+
+/** Names a Material for display; only "Other" needs translating. */
+export function formatMaterial(material: FilamentMaterial): string {
+  return material === "Other" ? "Inny" : material;
 }

@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
 import Image from "next/image";
+import { CardRow } from "@/components/card-row";
 import { ColorSwatch } from "@/components/color-swatch";
 import { DeletePrintDialog } from "@/components/delete-print-dialog";
 import { EditPrintDialog } from "@/components/print-dialog";
@@ -45,7 +45,7 @@ export function PrintCard({
       <div className="flex flex-1 flex-col gap-4 p-4">
         <h3 className="font-medium wrap-anywhere">{print.name}</h3>
         <dl className="flex flex-col gap-3 text-sm">
-          <PrintRow label="Filament">
+          <CardRow label="Filament">
             <span className="wrap-anywhere">
               {filament.colorHex && (
                 <ColorSwatch
@@ -55,21 +55,21 @@ export function PrintCard({
               )}
               {filament.manufacturer} {filament.name}, {filament.colorName}
             </span>
-          </PrintRow>
-          <PrintRow label="Ilość">{quantity} szt.</PrintRow>
-          <PrintRow
+          </CardRow>
+          <CardRow label="Ilość">{quantity} szt.</CardRow>
+          <CardRow
             label="Zużyty filament"
             details={[perPiece(formatWeight(print.filamentUsed))]}
           >
             {formatWeight(print.filamentUsed * quantity)}
-          </PrintRow>
-          <PrintRow
+          </CardRow>
+          <CardRow
             label="Czas druku"
             details={[perPiece(formatDuration(print.duration))]}
           >
             {formatDuration(print.duration * quantity)}
-          </PrintRow>
-          <PrintRow
+          </CardRow>
+          <CardRow
             label="Koszt"
             details={[
               perPiece(
@@ -79,8 +79,8 @@ export function PrintCard({
             ]}
           >
             {formatPrice(print.cost)}
-          </PrintRow>
-          <PrintRow label="Data druku">{formatDate(print.printedAt)}</PrintRow>
+          </CardRow>
+          <CardRow label="Data druku">{formatDate(print.printedAt)}</CardRow>
           {print.notes && (
             <div className="flex flex-col gap-1">
               <dt className="text-muted-foreground">Notatki</dt>
@@ -106,37 +106,6 @@ export function PrintCard({
         </div>
       </div>
     </article>
-  );
-}
-
-function PrintRow({
-  label,
-  details = [],
-  children,
-}: {
-  label: string;
-  /** Smaller lines below the value; undefined ones are skipped. */
-  details?: (string | undefined)[];
-  children: ReactNode;
-}) {
-  return (
-    <div className="flex items-baseline justify-between gap-4">
-      <dt className="shrink-0 text-muted-foreground">{label}</dt>
-      <dd className="min-w-0 text-right font-medium tabular-nums">
-        {children}
-        {details.map(
-          (detail) =>
-            detail && (
-              <span
-                key={detail}
-                className="block text-xs font-normal text-muted-foreground"
-              >
-                {detail}
-              </span>
-            )
-        )}
-      </dd>
-    </div>
   );
 }
 
