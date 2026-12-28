@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { ColorSwatch } from "@/components/color-swatch";
 import { DialogForm, FormField } from "@/components/form-dialog";
 import { ImageField } from "@/components/image-field";
+import { LiveValue, LiveValues } from "@/components/live-values";
 import { Field, FieldError, FieldTitle } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
@@ -23,12 +24,11 @@ import {
 import type { PrintDetails } from "@/lib/products";
 import {
   parseQuantity,
-  parseWeight,
   saveFailedMessage,
   toDateInput,
-  toWeightInput,
   type PrintFormState,
 } from "@/lib/print-form";
+import { parseWeight, toWeightInput } from "@/lib/weight";
 
 export type PrintValues = Omit<PrintDetails, "id" | "printedAt"> & {
   /** The value of a date input. */
@@ -283,15 +283,15 @@ function LiveCost({
   const changed = savedCost !== undefined && cost !== savedCost;
 
   return (
-    <dl className="flex flex-col gap-2 rounded-lg border bg-muted/50 p-3">
+    <LiveValues>
       {changed && (
-        <CostRow label="Obecny koszt" value={formatPrice(savedCost)} />
+        <LiveValue label="Obecny koszt" value={formatPrice(savedCost)} />
       )}
-      <CostRow label={changed ? "Nowy koszt" : "Koszt"} value={show(cost)} />
+      <LiveValue label={changed ? "Nowy koszt" : "Koszt"} value={show(cost)} />
       {quantity !== null && quantity > 1 && (
-        <CostRow label="Koszt jednej sztuki" value={show(costOf(1))} />
+        <LiveValue label="Koszt jednej sztuki" value={show(costOf(1))} />
       )}
-      <CostRow
+      <LiveValue
         label="Cena filamentu"
         value={
           filament
@@ -299,17 +299,6 @@ function LiveCost({
             : "—"
         }
       />
-    </dl>
-  );
-}
-
-function CostRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-baseline justify-between gap-4">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="min-w-0 text-right font-medium wrap-anywhere tabular-nums">
-        {value}
-      </dd>
-    </div>
+    </LiveValues>
   );
 }

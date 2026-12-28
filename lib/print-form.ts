@@ -24,25 +24,8 @@ export type PrintFormState = {
   saved?: boolean;
 };
 
-// The limit of 6 whole digits keeps costs within safe integers.
-const weightPattern = /^\d{1,6}(?:[.,]\d{1,2})?$/;
 const wholeNumberPattern = /^\d{1,6}$/;
 const datePattern = /^(\d{4})-(\d{2})-(\d{2})$/;
-
-/**
- * Parses a weight in grams ("42", "42,37", "42.37"). Returns null for zero,
- * more than 2 decimal places, or malformed input.
- */
-export function parseWeight(input: string): number | null {
-  const normalized = withoutSpaces(input);
-  if (!weightPattern.test(normalized)) return null;
-  return Number(normalized.replace(",", ".")) || null;
-}
-
-/** Writes a weight in grams as the form shows it, e.g. 42.37 → "42,37". */
-export function toWeightInput(grams: number): string {
-  return String(grams).replace(".", ",");
-}
 
 /** Parses a whole number of pieces. Returns null for zero or malformed input. */
 export function parseQuantity(input: string): number | null {

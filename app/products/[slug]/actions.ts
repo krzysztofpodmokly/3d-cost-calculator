@@ -17,12 +17,12 @@ import {
   parseDate,
   parseDuration,
   parseQuantity,
-  parseWeight,
   printNotFoundMessage,
   saveFailedMessage,
   type PrintFormState,
 } from "@/lib/print-form";
 import { productNotFoundMessage } from "@/lib/product-form";
+import { invalidWeightMessage, parseWeight } from "@/lib/weight";
 
 const nameRequired = "Podaj nazwę wydruku.";
 const imageRequired = "Dodaj zdjęcie wydruku.";
@@ -36,9 +36,7 @@ const printSchema = z.object({
     .regex(/^\d+$/, filamentRequired)
     .transform(Number),
   quantity: z.number("Podaj liczbę całkowitą od 1 do 999 999."),
-  filamentUsed: z.number(
-    "Podaj wagę od 0,01 do 999 999,99 g, najwyżej 2 miejsca po przecinku."
-  ),
+  filamentUsed: z.number(invalidWeightMessage),
   duration: z.number(
     "Podaj czas dłuższy niż 0, w pełnych godzinach i minutach."
   ),

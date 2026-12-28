@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { PencilIcon, PlusIcon } from "lucide-react";
 import { createPrint, updatePrint } from "@/app/products/[slug]/actions";
 import { FormDialog } from "@/components/form-dialog";
@@ -30,8 +31,15 @@ export function AddPrintDialog({
       content={
         filaments.length === 0 ? (
           <p className="text-muted-foreground">
-            Brak filamentów do wyboru. Aby dodać wydruk, najpierw dodaj
-            filament.
+            Brak filamentów do wyboru. Aby dodać wydruk, najpierw dodaj filament
+            w{" "}
+            <Link
+              href="/filaments"
+              className="rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            >
+              katalogu filamentów
+            </Link>
+            .
           </p>
         ) : (
           <PrintForm

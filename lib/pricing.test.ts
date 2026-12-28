@@ -6,6 +6,7 @@ import {
   parsePrice,
   pricePerGram,
   sumCosts,
+  toPriceInput,
 } from "./pricing";
 
 describe("parsePrice", () => {
@@ -44,6 +45,17 @@ describe("formatPrice", () => {
 
   it("rejects fractional grosze", () => {
     expect(() => formatPrice(1.5)).toThrow(RangeError);
+  });
+});
+
+describe("toPriceInput", () => {
+  it.each([
+    [8900, "89,00"],
+    [5, "0,05"],
+    [0, "0,00"],
+    [123456, "1234,56"],
+  ])("writes %d grosze as %j", (amount, expected) => {
+    expect(toPriceInput(amount)).toBe(expected);
   });
 });
 

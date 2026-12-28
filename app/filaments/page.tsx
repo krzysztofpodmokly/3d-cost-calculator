@@ -1,8 +1,10 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { FilamentCard, FilamentCardSkeleton } from "@/components/filament-card";
+import { AddFilamentDialog } from "@/components/filament-dialog";
 import {
   Empty,
+  EmptyContent,
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
@@ -13,12 +15,17 @@ export const metadata: Metadata = {
   title: "Filamenty",
 };
 
+const addFilamentId = "add-filament";
+
 const gridClassName = "grid gap-4 sm:grid-cols-2 xl:grid-cols-3";
 
 export default function FilamentsPage() {
   return (
     <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Filamenty</h1>
+      <div className="flex items-center justify-between gap-4">
+        <h1 className="text-2xl font-semibold tracking-tight">Filamenty</h1>
+        <AddFilamentDialog id={addFilamentId} />
+      </div>
       <Suspense fallback={<FilamentCatalogSkeleton />}>
         <FilamentCatalog />
       </Suspense>
@@ -44,6 +51,10 @@ async function FilamentCatalog() {
               cenami.
             </EmptyDescription>
           </EmptyHeader>
+          <EmptyContent>
+            {/* The first Filament replaces the empty state. */}
+            <AddFilamentDialog focusAfterRemoval={addFilamentId} />
+          </EmptyContent>
         </Empty>
       ) : (
         <ul className={gridClassName}>

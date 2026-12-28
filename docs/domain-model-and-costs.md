@@ -33,6 +33,7 @@ A printed element of a Product, using exactly one Filament.
 A catalog entry for a filament variant: manufacturer, name, material (`PLA`, `PETG`, `ABS`, `ASA`, `TPU`, `Other`), color name, optional color hex, spool weight, spool price, optional URL, last price-update date.
 
 - Price per gram is derived from spool price ÷ spool weight, never stored.
+- The price-update date is set when a Filament is added and when its spool price or spool weight changes, and at no other time.
 - Archive a Filament (`archived_at`) to hide it from selection while keeping its history. Hard delete is allowed only for a Filament no Print uses; the foreign key enforces this.
 
 ### Component and component usage
