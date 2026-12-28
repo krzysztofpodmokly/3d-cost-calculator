@@ -33,19 +33,30 @@ import {
 
 const acceptedImages = imageFormats.map(({ mimeType }) => mimeType).join(",");
 
+export type ProductValues = {
+  name: string;
+  description: string | null;
+  imageKey: string;
+};
+
 /** The fields and save button of a Product; render it inside a dialog. */
 export function ProductForm({
   action,
+  product,
 }: {
   action: (formData: FormData) => Promise<ProductFormState>;
+  /** Current values when editing; its image is kept unless another is chosen. */
+  product?: ProductValues;
 }) {
   const id = useId();
   const formRef = useRef<HTMLFormElement>(null);
-  const [previewUrl, setPreviewUrl] = useState<string>();
+  // Undefined until an image is chosen, null when the chosen one has no preview.
+  const [chosenUrl, setChosenUrl] = useState<string | null>();
   const [state, submit, pending] = useActionState(
     async (_previous: ProductFormState, formData: FormData) => {
       // The server cannot answer a request over its body limit, so leave out an
-      // image that is too large; the server still checks the other fields.
+      // image that is too large; the server reports it as missing, saves nothing,
+      // and still checks the other fields.
       const image = formData.get("image");
       const tooLarge = image instanceof File && image.size > maxImageSize;
       if (tooLarge) formData.delete("image");
@@ -76,9 +87,9 @@ export function ProductForm({
   }, [state]);
 
   useEffect(() => {
-    if (!previewUrl) return;
-    return () => URL.revokeObjectURL(previewUrl);
-  }, [previewUrl]);
+    if (!chosenUrl) return;
+    return () => URL.revokeObjectURL(chosenUrl);
+  }, [chosenUrl]);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     // Unlike the `action` prop, this keeps the entered values after a failure.
@@ -90,7 +101,7 @@ export function ProductForm({
 
   function handleImageChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
-    setPreviewUrl(file && URL.createObjectURL(file));
+    setChosenUrl(file && URL.createObjectURL(file));
     if (file) setStaleImageState(state);
   }
 
@@ -109,6 +120,9 @@ export function ProductForm({
     };
   }
 
+  const currentUrl = product && `/images/${product.imageKey}`;
+  const previewUrl = chosenUrl === undefined ? currentUrl : chosenUrl;
+
   return (
     <form
       ref={formRef}
@@ -120,7 +134,12 @@ export function ProductForm({
       <FieldGroup>
         <Field data-invalid={Boolean(fieldErrors?.name)}>
           <FieldLabel htmlFor={`${id}-name`}>Nazwa</FieldLabel>
-          <Input {...inputProps("name")} required autoComplete="off" />
+          <Input
+            {...inputProps("name")}
+            defaultValue={product?.name}
+            required
+            autoComplete="off"
+          />
           <FieldError id={`${id}-name-error`}>{fieldErrors?.name}</FieldError>
         </Field>
         <Field data-invalid={Boolean(fieldErrors?.image)}>
@@ -129,22 +148,23 @@ export function ProductForm({
             {...inputProps("image", true)}
             type="file"
             accept={acceptedImages}
-            required
+            required={!product}
             onChange={handleImageChange}
           />
           <FieldDescription id={`${id}-image-hint`}>
             JPG, PNG lub WebP, najwyżej 10 MB.
+            {product && " Bez nowego pliku zostanie obecne zdjęcie."}
           </FieldDescription>
           <FieldError id={`${id}-image-error`}>{fieldErrors?.image}</FieldError>
           {previewUrl && (
             <div className="relative h-48 overflow-hidden rounded-lg border bg-muted">
               <Image
                 src={previewUrl}
-                alt="Podgląd wybranego zdjęcia"
+                alt={chosenUrl ? "Podgląd wybranego zdjęcia" : "Obecne zdjęcie"}
                 fill
                 unoptimized
                 className="object-contain"
-                onError={() => setPreviewUrl(undefined)}
+                onError={() => setChosenUrl(null)}
               />
             </div>
           )}
@@ -153,7 +173,10 @@ export function ProductForm({
           <FieldLabel htmlFor={`${id}-description`}>
             Opis (opcjonalnie)
           </FieldLabel>
-          <Textarea {...inputProps("description")} />
+          <Textarea
+            {...inputProps("description")}
+            defaultValue={product?.description ?? undefined}
+          />
           <FieldError id={`${id}-description-error`}>
             {fieldErrors?.description}
           </FieldError>
