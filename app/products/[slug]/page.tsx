@@ -131,7 +131,7 @@ export default async function ProductPage({
           <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {product.prints.map((print) => (
               <li key={print.id}>
-                <PrintCard print={print} />
+                <PrintCard print={print} filaments={filaments} />
               </li>
             ))}
           </ul>

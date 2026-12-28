@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { eq, ne } from "drizzle-orm";
 import { z } from "zod";
-import { getDb } from "@/db";
+import { getDb, type Transaction } from "@/db";
 import { prints, products, type NewProduct } from "@/db/schema";
 import {
   deleteUnusedFiles,
@@ -35,10 +35,6 @@ const productSchema = z.object({
 const editedProductSchema = productSchema.extend({
   image: replacementImageSchema(imageRequired),
 });
-
-type Transaction = Parameters<
-  Parameters<ReturnType<typeof getDb>["transaction"]>[0]
->[0];
 
 class ProductNotFoundError extends Error {}
 

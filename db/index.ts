@@ -8,6 +8,9 @@ const databasePath = process.env.DATABASE_URL ?? "data.db";
 
 type Db = ReturnType<typeof drizzle<typeof schema>>;
 
+/** What a `getDb().transaction()` callback receives. */
+export type Transaction = Parameters<Parameters<Db["transaction"]>[0]>[0];
+
 // Cache on globalThis so Next.js hot reloads in dev reuse a single connection
 // instead of opening a new one on every module re-evaluation.
 const globalForDb = globalThis as unknown as {

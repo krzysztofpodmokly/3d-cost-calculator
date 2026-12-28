@@ -3,6 +3,7 @@
 
 export const saveFailedMessage =
   "Nie udało się zapisać wydruku. Spróbuj ponownie.";
+export const printNotFoundMessage = "Ten wydruk już nie istnieje.";
 
 export type PrintFormState = {
   fieldErrors?: {
@@ -34,6 +35,11 @@ export function parseWeight(input: string): number | null {
   const normalized = withoutSpaces(input);
   if (!weightPattern.test(normalized)) return null;
   return Number(normalized.replace(",", ".")) || null;
+}
+
+/** Writes a weight in grams as the form shows it, e.g. 42.37 → "42,37". */
+export function toWeightInput(grams: number): string {
+  return String(grams).replace(".", ",");
 }
 
 /** Parses a whole number of pieces. Returns null for zero or malformed input. */

@@ -5,6 +5,7 @@ import {
   parseQuantity,
   parseWeight,
   toDateInput,
+  toWeightInput,
 } from "./print-form";
 
 describe("parseWeight", () => {
@@ -91,5 +92,16 @@ describe("toDateInput", () => {
   it("writes the local date, whatever the time", () => {
     expect(toDateInput(new Date(2026, 0, 5, 0, 0))).toBe("2026-01-05");
     expect(toDateInput(new Date(2026, 11, 28, 23, 59))).toBe("2026-12-28");
+  });
+});
+
+describe("toWeightInput", () => {
+  it.each([
+    [42.37, "42,37"],
+    [8.2, "8,2"],
+    [0.01, "0,01"],
+    [1234, "1234"],
+  ])("writes %d grams as %j", (grams, expected) => {
+    expect(toWeightInput(grams)).toBe(expected);
   });
 });
