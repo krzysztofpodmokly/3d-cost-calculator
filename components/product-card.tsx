@@ -1,4 +1,5 @@
 import Image from "next/image";
+import Link from "next/link";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatPrice } from "@/lib/pricing";
 import type { ProductListItem } from "@/lib/products";
@@ -14,7 +15,7 @@ function formatPrintCount(count: number): string {
 
 export function ProductCard({ product }: { product: ProductListItem }) {
   return (
-    <article className="flex h-full flex-col overflow-hidden rounded-xl border bg-card text-card-foreground">
+    <article className="relative flex h-full flex-col overflow-hidden rounded-xl border bg-card text-card-foreground transition-colors focus-within:ring-3 focus-within:ring-ring/50 hover:border-ring">
       <div className="relative aspect-4/3 bg-muted">
         <Image
           src={`/images/${product.imageKey}`}
@@ -26,7 +27,15 @@ export function ProductCard({ product }: { product: ProductListItem }) {
         />
       </div>
       <div className="flex flex-1 flex-col gap-2 p-4">
-        <h2 className="font-medium wrap-anywhere">{product.name}</h2>
+        <h2 className="font-medium wrap-anywhere">
+          {/* The pseudo-element makes the whole card clickable. */}
+          <Link
+            href={`/products/${product.slug}`}
+            className="outline-none after:absolute after:inset-0"
+          >
+            {product.name}
+          </Link>
+        </h2>
         <div className="mt-auto flex items-baseline justify-between gap-4 text-sm">
           <span className="text-muted-foreground">
             {formatPrintCount(product.printCount)}
