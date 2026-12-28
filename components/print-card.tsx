@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import Image from "next/image";
+import { ColorSwatch } from "@/components/color-swatch";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDate, formatDuration, formatWeight } from "@/lib/format";
 import {
@@ -33,10 +34,9 @@ export function PrintCard({ print }: { print: PrintDetails }) {
           <PrintRow label="Filament">
             <span className="wrap-anywhere">
               {filament.colorHex && (
-                <span
-                  aria-hidden
-                  className="mr-2 inline-block size-3 rounded-full border border-ring align-[-1px]"
-                  style={{ backgroundColor: filament.colorHex }}
+                <ColorSwatch
+                  color={filament.colorHex}
+                  className="mr-2 align-[-1px]"
                 />
               )}
               {filament.manufacturer} {filament.name}, {filament.colorName}

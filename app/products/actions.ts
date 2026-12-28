@@ -14,6 +14,7 @@ import {
 } from "@/lib/image-upload";
 import {
   deleteFailedMessage,
+  productNotFoundMessage,
   saveFailedMessage,
   type ProductFormState,
 } from "@/lib/product-form";
@@ -89,7 +90,7 @@ export async function updateProduct(
       : updateProductRow(id, details));
   } catch (error) {
     if (error instanceof ProductNotFoundError) {
-      return { formError: "Ten produkt już nie istnieje." };
+      return { formError: productNotFoundMessage };
     }
     console.error("Updating a Product failed", error);
     return { formError: saveFailedMessage };
