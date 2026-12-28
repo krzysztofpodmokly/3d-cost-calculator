@@ -1,0 +1,85 @@
+import type { Metadata } from "next";
+import Image from "next/image";
+import { notFound } from "next/navigation";
+import { formatDuration, formatWeight } from "@/lib/format";
+import { formatPrice } from "@/lib/pricing";
+import { getProduct } from "@/lib/products";
+
+export async function generateMetadata({
+  params,
+}: PageProps<"/products/[slug]">): Promise<Metadata> {
+  const { slug } = await params;
+  const product = await getProduct(slug);
+  if (!product) notFound();
+
+  return { title: product.name };
+}
+
+export default async function ProductPage({
+  params,
+}: PageProps<"/products/[slug]">) {
+  const { slug } = await params;
+  const product = await getProduct(slug);
+  if (!product) notFound();
+
+  return (
+    <div className="grid content-start gap-6 p-4 md:p-6 lg:grid-cols-2">
+      <div className="relative aspect-4/3 overflow-hidden rounded-xl border bg-muted">
+        <Image
+          src={`/images/${product.imageKey}`}
+          // The heading already identifies the Product.
+          alt=""
+          fill
+          preload
+          sizes="(min-width: 1024px) 50vw, 100vw"
+          className="object-cover"
+        />
+      </div>
+      <div className="flex min-w-0 flex-col gap-6">
+        <div className="flex flex-col gap-2">
+          <h1 className="text-2xl font-semibold tracking-tight wrap-anywhere">
+            {product.name}
+          </h1>
+          {product.description && (
+            <p className="whitespace-pre-line text-muted-foreground wrap-anywhere">
+              {product.description}
+            </p>
+          )}
+        </div>
+        <section
+          aria-labelledby="summary-heading"
+          className="flex flex-col gap-4 rounded-xl border bg-card p-4 text-card-foreground"
+        >
+          <h2 id="summary-heading" className="font-medium">
+            Podsumowanie
+          </h2>
+          <dl className="flex flex-col gap-3 text-sm">
+            <SummaryRow label="Koszt" value={formatPrice(product.cost)} />
+            <SummaryRow
+              label="Zużyty filament"
+              value={formatWeight(product.filamentUsed)}
+            />
+            <SummaryRow
+              label="Czas druku"
+              value={formatDuration(product.duration)}
+            />
+          </dl>
+          {product.printCount === 0 && (
+            <p className="text-sm text-muted-foreground">
+              Ten produkt nie ma jeszcze wydruków.
+            </p>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function SummaryRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex items-baseline justify-between gap-4">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="font-medium tabular-nums">{value}</dd>
+    </div>
+  );
+}
