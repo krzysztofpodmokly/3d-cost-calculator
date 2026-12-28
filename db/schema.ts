@@ -10,9 +10,12 @@ import {
 
 // Units used across the schema (column names carry no unit suffix):
 // - money: integer amount in grosze (1/100 PLN); convert only via lib/pricing.ts
+// - file size: bytes
 // - weight: grams
 // - duration: minutes
 // - timestamps: integer milliseconds since epoch (Drizzle `timestamp_ms`)
+//
+// `*_key` columns hold storage keys; read and write the files via lib/storage.ts
 
 export const filamentMaterials = [
   "PLA",
@@ -69,29 +72,53 @@ export const filaments = sqliteTable(
   ]
 );
 
-export const products = sqliteTable("products", {
-  id: integer("id").primaryKey({ autoIncrement: true }),
-  name: text("name").notNull(),
-  /** URL segment derived from the name; regenerated when the name changes. */
-  slug: text("slug").notNull().unique(),
-  description: text("description"),
-  ...timestamps,
-});
+export const products = sqliteTable(
+  "products",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    name: text("name").notNull(),
+    /** URL segment derived from the name; regenerated when the name changes. */
+    slug: text("slug").notNull().unique(),
+    description: text("description"),
+    imageKey: text("image_key").notNull(),
+    /** Project File; its four columns are either all set or all null. */
+    projectFileKey: text("project_file_key"),
+    /** Original file name, used for the download. */
+    projectFileName: text("project_file_name"),
+    /** File format, e.g. "3mf"; validated in the app so new formats need no migration. */
+    projectFileFormat: text("project_file_format"),
+    projectFileSize: integer("project_file_size"),
+    ...timestamps,
+  },
+  (table) => [
+    check(
+      "products_project_file_check",
+      sql`(${table.projectFileKey} is null) = (${table.projectFileName} is null) and (${table.projectFileKey} is null) = (${table.projectFileFormat} is null) and (${table.projectFileKey} is null) = (${table.projectFileSize} is null)`
+    ),
+    check(
+      "products_project_file_size_check",
+      sql`${table.projectFileSize} > 0`
+    ),
+  ]
+);
 
 export const prints = sqliteTable(
   "prints",
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
     name: text("name").notNull(),
-    productId: integer("product_id").references(() => products.id, {
-      onDelete: "set null",
-    }),
+    productId: integer("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
     filamentId: integer("filament_id")
       .notNull()
       .references(() => filaments.id, { onDelete: "restrict" }),
-    /** Grams of filament used by the whole print run. */
+    imageKey: text("image_key").notNull(),
+    /** Number of identical pieces. */
+    quantity: integer("quantity").notNull().default(1),
+    /** Grams of filament used by one piece. */
     filamentUsed: real("filament_used").notNull(),
-    /** Print run duration in minutes. */
+    /** Print duration of one piece, in minutes. */
     duration: integer("duration").notNull(),
     printedAt: integer("printed_at", { mode: "timestamp_ms" })
       .notNull()
@@ -105,13 +132,14 @@ export const prints = sqliteTable(
     priceOverridden: integer("price_overridden", { mode: "boolean" })
       .notNull()
       .default(false),
-    /** Snapshot: filament cost in grosze, rounded half up when saved. */
+    /** Snapshot: filament cost of all pieces in grosze, rounded half up when saved. */
     cost: integer("cost").notNull(),
     ...timestamps,
   },
   (table) => [
     index("prints_product_id_idx").on(table.productId),
     index("prints_filament_id_idx").on(table.filamentId),
+    check("prints_quantity_check", sql`${table.quantity} > 0`),
     check("prints_filament_used_check", sql`${table.filamentUsed} > 0`),
     check("prints_duration_check", sql`${table.duration} >= 0`),
     check("prints_price_check", sql`${table.price} >= 0`),

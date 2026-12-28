@@ -1,0 +1,78 @@
+// The single place that touches stored files (images and Project Files).
+// Files live on disk under STORAGE_DIR; the database keeps only their keys, so
+// another backend (S3, R2) can replace this module without a migration.
+// Server-side only. `server-only` is not imported because scripts/seed.ts
+// runs this module outside Next.js.
+
+import { randomUUID } from "node:crypto";
+import { createReadStream } from "node:fs";
+import { mkdir, open, rename, rm, stat } from "node:fs/promises";
+import path from "node:path";
+import type { Readable } from "node:stream";
+
+const extensionPattern = /^[a-z0-9]+$/;
+const keyPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.[a-z0-9]+$/;
+
+export type StoredFile = { key: string; size: number };
+
+/**
+ * Stores a file under a new random key such as "<uuid>.3mf". Pass a stream for
+ * large files. A failed write (e.g. an aborted upload) leaves nothing behind.
+ */
+export async function saveFile(
+  content: Uint8Array | AsyncIterable<Uint8Array>,
+  extension: string
+): Promise<StoredFile> {
+  if (!extensionPattern.test(extension)) {
+    throw new RangeError(`Invalid file extension: ${extension}`);
+  }
+
+  const key = `${randomUUID()}.${extension}`;
+  const target = resolveKey(key);
+  const partial = `${target}.part`;
+  await mkdir(path.dirname(target), { recursive: true });
+
+  try {
+    let size = 0;
+    const file = await open(partial, "wx");
+    try {
+      const chunks = content instanceof Uint8Array ? [content] : content;
+      for await (const chunk of chunks) {
+        await file.writeFile(chunk);
+        size += chunk.byteLength;
+      }
+    } finally {
+      await file.close();
+    }
+    await rename(partial, target);
+    return { key, size };
+  } catch (error) {
+    await rm(partial, { force: true });
+    throw error;
+  }
+}
+
+/** Opens a stored file for reading, or returns null when it does not exist. */
+export async function openFile(
+  key: string
+): Promise<{ stream: Readable; size: number } | null> {
+  const target = resolveKey(key);
+  try {
+    const { size } = await stat(target);
+    return { stream: createReadStream(target), size };
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+/** Deletes a stored file; a file that is already gone is not an error. */
+export async function deleteFile(key: string): Promise<void> {
+  await rm(resolveKey(key), { force: true });
+}
+
+// Keys may arrive from URLs; the strict pattern keeps paths inside the directory.
+function resolveKey(key: string): string {
+  if (!keyPattern.test(key)) throw new RangeError("Invalid storage key");
+  return path.resolve(process.env.STORAGE_DIR ?? "storage", key);
+}

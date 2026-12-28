@@ -7,24 +7,29 @@ Implement in this order unless the user explicitly changes the priorities.
 ### 1. Products
 
 - `/products` listing, primarily as image cards
-- create a Product
+- create, edit, and delete a Product
 - Product detail page at `/products/[slug]`
-- name, description, main image, creation/update metadata
+- name, description, required image, creation/update metadata
 - associated Print/component counts and derived total cost
 
 ### 2. Prints
 
-Prints need a Filament; until the Filament catalog (3) exists, use the seeded Filaments.
+Prints need a Filament; until the Filament catalog (4) exists, use the seeded Filaments.
 
-- create a Print and optionally assign it to a Product
+- create, edit, and delete Prints on the Product page
 - select a Filament
-- enter filament weight and print duration
-- calculate the Print Cost
-- persist historical cost inputs/snapshot
-- attach an image
-- view Print details/history and cost breakdown
+- enter quantity, and filament weight and print duration per piece
+- required image
+- calculate the Print Cost and persist its snapshot
+- show weight, duration, and cost for one piece and for all pieces
+- Product totals: cost, filament, duration
 
-### 3. Filament catalog
+### 3. Project File
+
+- upload, replace, delete, and download one 3MF or STL file per Product
+- three.js preview on the Product page: rotate, zoom, dimensions in mm, one neutral color
+
+### 4. Filament catalog
 
 - create, edit, and delete filament entries
 - manufacturer, name, material, color, spool weight, spool price, and derived price per gram
@@ -32,7 +37,7 @@ Prints need a Filament; until the Filament catalog (3) exists, use the seeded Fi
 - dropdown selection in Print forms
 - per-Print price override
 
-### 4. Component catalog and Product usage
+### 5. Component catalog and Product usage
 
 - create, edit, and delete component entries
 - categories, units, and current unit prices
@@ -40,7 +45,7 @@ Prints need a Filament; until the Filament catalog (3) exists, use the seeded Fi
 - calculate usage cost using the snapshotted unit price
 - optional images and notes
 
-### 5. Product cost summary
+### 6. Product cost summary
 
 - Print subtotal
 - component subtotal
@@ -55,6 +60,8 @@ The Energy Estimate may be implemented as an optional feature when explicitly in
 
 The data model may leave room for these features, but do not implement them merely because they appear here:
 
+- print statuses, failed prints, and Prints without a Product
+- estimating filament or duration from a 3D file, slicing, or generating 3MF files
 - physical filament spool and remaining-inventory tracking
 - automatic filament price updates or price imports from stores such as Szpulomat and Botland
 - actual energy measurements from a smart plug/device API

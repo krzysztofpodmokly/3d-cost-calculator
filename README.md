@@ -15,7 +15,7 @@ pnpm dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
-The database is `data.db` in the repository root; set `DATABASE_URL` to use another file.
+The database is `data.db` in the repository root; set `DATABASE_URL` to use another file. Uploaded files are kept in `storage/`; set `STORAGE_DIR` to use another directory. Back up both together.
 
 ## Checks
 

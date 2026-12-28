@@ -1,6 +1,6 @@
 # 3D Neon Cost Calculator
 
-Tracks what it costs to produce custom 3D-printed LED neon signs, from the material each print consumed to the components built into each sign.
+Tracks what it costs to produce custom 3D-printed LED neon signs, from the filament each printed element used to the components built into each sign.
 
 ## Products and prints
 
@@ -9,20 +9,16 @@ One specific neon sign, the physical thing being made and costed.
 _Avoid_: Neon, project, sign, order
 
 **Print**:
-A single run of the printer that consumed one Filament, whether or not it succeeded.
+A printed element of one Product, made from one Filament, in one or more identical pieces.
 _Avoid_: Part, element, job, print job
 
-**Failed Print**:
-A Print whose output was unusable; it remains a Print and its material counts toward the Product Cost.
-_Avoid_: Waste, scrap
+**Quantity**:
+The number of identical pieces a Print covers; its weight and duration are recorded per piece.
+_Avoid_: Count, copies
 
-**Unassigned Print**:
-A Print that belongs to no Product, such as a test or calibration run.
-_Avoid_: Orphan print
-
-**3D Model**:
-The digital design a Print is made from; one 3D Model can yield many Prints across many Products.
-_Avoid_: File, STL, design
+**Project File**:
+The 3D file of a whole Product, prepared for printing by the user and kept as is for preview and download.
+_Avoid_: 3D Model, STL, 3MF (unless the format itself is meant)
 
 ## Catalog
 
@@ -73,7 +69,7 @@ A Filament price divided by the weight it refers to; always derived, never recor
 _Avoid_: Unit price (for filament)
 
 **Print Cost**:
-The material cost of one Print: Filament used times its Price per Gram, rounded to a whole grosz.
+The filament cost of all pieces of a Print: Filament used per piece times Quantity times Price per Gram, rounded once to a whole grosz.
 _Avoid_: Filament cost, print price
 
 **Product Cost**:

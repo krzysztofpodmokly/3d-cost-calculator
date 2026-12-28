@@ -6,23 +6,27 @@
 
 One specific neon sign. It aggregates the Prints and non-printed component usage records used to produce it.
 
-- Fields: name, description, timestamps; a representative image is planned.
+- Fields: name, description, required image, optional Project File, timestamps.
 - URL: `/products/[slug]`. The slug is generated from the name (`lib/slug.ts`) and regenerated when the name changes; old URLs then return 404. Duplicate names get `-2`, `-3`, …
-- Counts and total cost are derived from associated records, never stored or entered manually.
-- Deleting a Product keeps its Prints and unassigns them (`product_id` set to null).
+- Counts, total cost, filament, and duration are derived from associated records, never stored or entered manually.
+- Deleting a Product deletes its Prints (`on delete cascade`). Delete the stored images and Project File too, after the database delete succeeds.
 
-### 3D Model
+### Project File
 
-The digital design, not a physical print. One model may produce many Prints and be reused across Products. Deferred: no table yet; add it, with a nullable `prints.model_id`, when a task needs it.
+One optional 3D file with the whole Product, prepared by the user in Bambu Studio, for preview and download. It has no effect on costs.
+
+- The app never inspects it against the Prints and never warns about a mismatch; its content is the user's responsibility.
+- Replacing it keeps no history.
+- Supported formats: see [Project File formats](data-and-integrations.md#project-file-formats).
 
 ### Print
 
-One physical print run, using exactly one Filament.
+A printed element of a Product, using exactly one Filament.
 
-- Fields: name, optional Product, Filament, filament used (grams), duration (minutes), print date (defaults to today), notes, cost snapshot.
-- No quantity: weight and duration describe the whole run, and printing the same 3D Model twice means two Prints.
-- A Print may exist without a Product (tests, prototypes).
-- Failed prints are ordinary Prints and count toward the Product cost, since the material was really used.
+- Fields: name, Product, Filament, required image, quantity (defaults to 1), filament used (grams), duration (minutes), print date (defaults to today), notes, cost snapshot.
+- Filament used and duration describe **one piece** and are typed in from the slicer. Multiply by quantity for totals; when quantity is above 1, show both values.
+- A Print always belongs to a Product. It has no page and no 3D file of its own; it is shown on the Product page.
+- Failed, test, and calibration prints are not tracked.
 
 ### Filament
 
@@ -45,20 +49,21 @@ All price arithmetic goes through `lib/pricing.ts`, which is unit-tested and ind
 ### Money and rounding
 
 - Amounts are integer grosze. `parsePrice` converts user input to grosze, `formatPrice` turns grosze into display text (`89,00 zł`).
-- A Print's cost is computed exactly and rounded half up to a whole grosz once, when the Print is saved (`calculatePrintCost`).
+- A Print's cost covers all its pieces. It is computed exactly and rounded half up to a whole grosz once, when the Print is saved (`calculatePrintCost`).
 - A Product total is the sum of the stored, rounded costs (`sumCosts`), so the breakdown always adds up to the displayed total.
 - Example: 42.37 g of an 89 zł / 1000 g spool → 42.37 × 8900 / 1000 = 377.093 → `377` grosze (3,77 zł).
+- Four such pieces cost 4 × 377.093 = 1508.372 → `1508` grosze, not 4 × 377. The cost of one piece is for display only, computed with a quantity of 1.
 
 ### Print price snapshot
 
 Every Print stores the price it was costed with:
 
-| Column            | Meaning                                                    |
-| ----------------- | ---------------------------------------------------------- |
-| `price`           | grosze paid for `priceBasis` grams                         |
-| `priceBasis`      | grams that `price` refers to                               |
-| `priceOverridden` | true when the price was entered manually                   |
-| `cost`            | grosze, `round_half_up(filamentUsed × price / priceBasis)` |
+| Column            | Meaning                                                               |
+| ----------------- | --------------------------------------------------------------------- |
+| `price`           | grosze paid for `priceBasis` grams                                    |
+| `priceBasis`      | grams that `price` refers to                                          |
+| `priceOverridden` | true when the price was entered manually                              |
+| `cost`            | grosze, `round_half_up(filamentUsed × quantity × price / priceBasis)` |
 
 - From the catalog: `price` = spool price, `priceBasis` = spool weight (e.g. 7900 for 750 g).
 - Override: the user enters a price per kg; `priceBasis` = 1000 and `priceOverridden` = true.
@@ -69,7 +74,7 @@ Updating a Filament's catalog price never changes a saved Print.
 
 Editing a Print is an explicit change, so recalculate deliberately and show the new cost before saving:
 
-- Changing the grams recalculates `cost` from the Print's own snapshot, not the current catalog.
+- Changing the grams or quantity recalculates `cost` from the Print's own snapshot, not the current catalog.
 - Changing the Filament takes the new Filament's current catalog price, unless the price is overridden.
 
 ### Components

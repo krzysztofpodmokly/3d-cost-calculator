@@ -20,8 +20,10 @@ CREATE TABLE `filaments` (
 CREATE TABLE `prints` (
 	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
 	`name` text NOT NULL,
-	`product_id` integer,
+	`product_id` integer NOT NULL,
 	`filament_id` integer NOT NULL,
+	`image_key` text NOT NULL,
+	`quantity` integer DEFAULT 1 NOT NULL,
 	`filament_used` real NOT NULL,
 	`duration` integer NOT NULL,
 	`printed_at` integer NOT NULL,
@@ -32,8 +34,9 @@ CREATE TABLE `prints` (
 	`cost` integer NOT NULL,
 	`created_at` integer NOT NULL,
 	`updated_at` integer NOT NULL,
-	FOREIGN KEY (`product_id`) REFERENCES `products`(`id`) ON UPDATE no action ON DELETE set null,
+	FOREIGN KEY (`product_id`) REFERENCES `products`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`filament_id`) REFERENCES `filaments`(`id`) ON UPDATE no action ON DELETE restrict,
+	CONSTRAINT "prints_quantity_check" CHECK("prints"."quantity" > 0),
 	CONSTRAINT "prints_filament_used_check" CHECK("prints"."filament_used" > 0),
 	CONSTRAINT "prints_duration_check" CHECK("prints"."duration" >= 0),
 	CONSTRAINT "prints_price_check" CHECK("prints"."price" >= 0),
@@ -48,8 +51,15 @@ CREATE TABLE `products` (
 	`name` text NOT NULL,
 	`slug` text NOT NULL,
 	`description` text,
+	`image_key` text NOT NULL,
+	`project_file_key` text,
+	`project_file_name` text,
+	`project_file_format` text,
+	`project_file_size` integer,
 	`created_at` integer NOT NULL,
-	`updated_at` integer NOT NULL
+	`updated_at` integer NOT NULL,
+	CONSTRAINT "products_project_file_check" CHECK(("products"."project_file_key" is null) = ("products"."project_file_name" is null) and ("products"."project_file_key" is null) = ("products"."project_file_format" is null) and ("products"."project_file_key" is null) = ("products"."project_file_size" is null)),
+	CONSTRAINT "products_project_file_size_check" CHECK("products"."project_file_size" > 0)
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `products_slug_unique` ON `products` (`slug`);

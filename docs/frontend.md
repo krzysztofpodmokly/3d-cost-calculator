@@ -4,7 +4,7 @@
 
 Next.js 16 App Router with TypeScript and Tailwind CSS 4. This Next.js version differs from training data; read the matching guide in `node_modules/next/dist/docs/` before writing routing, data-fetching, or caching code. `next.config.ts` enables `cacheComponents`.
 
-Planned UI libraries, added with the first task that needs each one: Framer Motion, Nuqs, Zod, Uploadthing. `package.json` shows which are installed. Extend an installed solution rather than adding a competing one.
+Planned UI libraries, added with the first task that needs each one: Framer Motion, Nuqs, Zod, three.js (`three`). `package.json` shows which are installed. Extend an installed solution rather than adding a competing one.
 
 - shadcn/ui is set up (`components.json`, Base UI primitives). Add components with `pnpm dlx shadcn@latest add <name>`; they land in `components/ui/`.
 - Imports use the `@/*` alias, which maps to the repository root.
@@ -19,6 +19,7 @@ Planned UI libraries, added with the first task that needs each one: Framer Moti
 The application should feel like a professional, practical production tool rather than a flashy marketing website.
 
 - Use Product cards with representative images as the primary `/products` view.
+- Keep everything about a Product on `/products/[slug]`: totals, the Project File preview and download, and a card per Print with its image and all print parameters. Prints have no page of their own.
 - Use thumbnails for Products, Prints, and Components where they help identify physical items.
 - Make cost breakdowns easy to scan and trace to individual records; mark overridden prices visibly.
 - Provide loading, empty, error, and form-validation states.
