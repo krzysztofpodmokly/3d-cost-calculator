@@ -13,6 +13,7 @@ import {
 } from "@/lib/image-upload";
 import { calculatePrintCost } from "@/lib/pricing";
 import {
+  deleteFailedMessage,
   parseDate,
   parseDuration,
   parseQuantity,
@@ -116,6 +117,27 @@ export async function updatePrint(
 
   refreshTotals();
   return { saved: true };
+}
+
+/**
+ * Deletes a Print and its image. A Print that is already gone counts as deleted.
+ */
+export async function deletePrint(id: number): Promise<{ error?: string }> {
+  let deleted: { imageKey: string } | undefined;
+  try {
+    deleted = getDb()
+      .delete(prints)
+      .where(eq(prints.id, id))
+      .returning({ imageKey: prints.imageKey })
+      .get();
+  } catch (error) {
+    console.error("Deleting a Print failed", error);
+    return { error: deleteFailedMessage };
+  }
+  if (deleted) await deleteUnusedFiles([deleted.imageKey]);
+
+  refreshTotals();
+  return {};
 }
 
 /** Turns a failed write into errors for the form; unexpected ones are logged. */

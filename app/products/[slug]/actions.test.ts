@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { filaments, prints, products, type NewFilament } from "@/db/schema";
 import { openFile } from "@/lib/storage";
 import { createTestDb, type TestDb } from "@/test/setup";
-import { createPrint, updatePrint } from "./actions";
+import { createPrint, deletePrint, updatePrint } from "./actions";
 
 let testDb: TestDb;
 let directory: string;
@@ -511,5 +511,73 @@ describe("updatePrint", () => {
     });
 
     await expectNothingStored();
+  });
+});
+
+describe("deletePrint", () => {
+  /** Adds a Product with two Prints and their images on disk. */
+  async function addTwoPrints() {
+    const product = addProduct();
+    const filament = addFilament();
+    await createPrint(product.id, printForm(filament.id));
+    await createPrint(product.id, printForm(filament.id, { name: "Klips" }));
+    revalidated.length = 0;
+    const [print, other] = readPrints();
+    return { product, print, other };
+  }
+
+  it("deletes only the Print and its image, then refreshes the page and the list", async () => {
+    const { product, print, other } = await addTwoPrints();
+
+    expect(await deletePrint(print.id)).toEqual({});
+
+    expect(readPrints()).toEqual([other]);
+    expect(testDb.select().from(products).all()).toEqual([product]);
+    expect(await readdir(directory)).toEqual([other.imageKey]);
+    expect(revalidated.sort()).toEqual(["/products", "/products/[slug]"]);
+  });
+
+  it("keeps the Print and its image when the database delete fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { print, other } = await addTwoPrints();
+    testDb.run(
+      sql`create trigger fail before delete on prints begin select raise(abort, 'disk full'); end`
+    );
+
+    expect(await deletePrint(print.id)).toEqual({
+      error: "Nie udało się usunąć wydruku. Spróbuj ponownie.",
+    });
+
+    expect(readPrints()).toEqual([print, other]);
+    expect((await readdir(directory)).sort()).toEqual(
+      [print.imageKey, other.imageKey].sort()
+    );
+  });
+
+  it("succeeds and logs when the image cannot be deleted", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { print, other } = await addTwoPrints();
+    // A directory in place of the file makes the deletion fail.
+    const image = path.join(directory, print.imageKey);
+    await rm(image);
+    await mkdir(image);
+
+    expect(await deletePrint(print.id)).toEqual({});
+
+    expect(readPrints()).toEqual([other]);
+    expect(log).toHaveBeenCalledOnce();
+    expect(revalidated.sort()).toEqual(["/products", "/products/[slug]"]);
+  });
+
+  it("counts a Print that is already gone as deleted and refreshes the page", async () => {
+    const { print, other } = await addTwoPrints();
+    await deletePrint(print.id);
+    revalidated.length = 0;
+
+    expect(await deletePrint(print.id)).toEqual({});
+
+    expect(readPrints()).toEqual([other]);
+    expect(await readdir(directory)).toEqual([other.imageKey]);
+    expect(revalidated.sort()).toEqual(["/products", "/products/[slug]"]);
   });
 });

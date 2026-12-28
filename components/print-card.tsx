@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import Image from "next/image";
 import { ColorSwatch } from "@/components/color-swatch";
+import { DeletePrintDialog } from "@/components/delete-print-dialog";
 import { EditPrintDialog } from "@/components/print-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { SelectableFilament } from "@/lib/filaments";
@@ -16,10 +17,13 @@ import type { PrintDetails } from "@/lib/products";
 export function PrintCard({
   print,
   filaments,
+  focusAfterRemoval,
 }: {
   print: PrintDetails;
   /** The Filaments to choose from when editing. */
   filaments: SelectableFilament[];
+  /** Id of the element to focus when deleting the Print removes its card. */
+  focusAfterRemoval: string;
 }) {
   const { filament, quantity } = print;
   // With one piece, both values would be the same.
@@ -95,6 +99,10 @@ export function PrintCard({
             }}
             filaments={filaments}
           />
+          <DeletePrintDialog
+            print={{ id: print.id, name: print.name }}
+            focusAfterRemoval={focusAfterRemoval}
+          />
         </div>
       </div>
     </article>
@@ -139,7 +147,10 @@ export function PrintCardSkeleton() {
       <div className="flex flex-col gap-4 p-4">
         <Skeleton className="h-6 w-2/3" />
         <Skeleton className="h-52" />
-        <Skeleton className="h-8 w-24" />
+        <div className="flex gap-2">
+          <Skeleton className="h-8 w-24" />
+          <Skeleton className="h-8 w-20" />
+        </div>
       </div>
     </div>
   );
