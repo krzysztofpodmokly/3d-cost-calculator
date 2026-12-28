@@ -1,9 +1,9 @@
 "use client";
 
-import { PlusIcon } from "lucide-react";
-import { createPrint } from "@/app/products/[slug]/actions";
+import { PencilIcon, PlusIcon } from "lucide-react";
+import { createPrint, updatePrint } from "@/app/products/[slug]/actions";
 import { FormDialog } from "@/components/form-dialog";
-import { PrintForm } from "@/components/print-form";
+import { PrintForm, type PrintValues } from "@/components/print-form";
 import { Button } from "@/components/ui/button";
 import type { SelectableFilament } from "@/lib/filaments";
 
@@ -43,6 +43,35 @@ export function AddPrintDialog({
     >
       <PlusIcon data-icon="inline-start" />
       Dodaj wydruk
+    </FormDialog>
+  );
+}
+
+/** The edit button with its dialog. */
+export function EditPrintDialog({
+  print,
+  filaments,
+}: {
+  print: PrintValues & { id: number };
+  /** The Filaments to choose from, besides the one the Print already uses. */
+  filaments: SelectableFilament[];
+}) {
+  return (
+    <FormDialog
+      title="Edycja wydruku"
+      trigger={
+        <Button variant="outline" aria-label={`Edytuj wydruk ${print.name}`} />
+      }
+      content={
+        <PrintForm
+          action={(formData) => updatePrint(print.id, formData)}
+          filaments={filaments}
+          print={print}
+        />
+      }
+    >
+      <PencilIcon data-icon="inline-start" />
+      Edytuj
     </FormDialog>
   );
 }

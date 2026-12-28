@@ -70,7 +70,10 @@ export type PrintDetails = Pick<
   | "priceBasis"
   | "cost"
 > & {
-  filament: Pick<Filament, "manufacturer" | "name" | "colorName" | "colorHex">;
+  filament: Pick<
+    Filament,
+    "id" | "manufacturer" | "name" | "colorName" | "colorHex"
+  >;
 };
 
 export type ProductDetails = {
@@ -122,6 +125,7 @@ export const getProduct = cache(
         priceBasis: prints.priceBasis,
         cost: prints.cost,
         filament: {
+          id: filaments.id,
           manufacturer: filaments.manufacturer,
           name: filaments.name,
           colorName: filaments.colorName,

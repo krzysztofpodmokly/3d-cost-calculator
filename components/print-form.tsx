@@ -20,29 +20,47 @@ import {
   formatPrice,
   formatPricePerKilogram,
 } from "@/lib/pricing";
+import type { PrintDetails } from "@/lib/products";
 import {
   parseQuantity,
   parseWeight,
   saveFailedMessage,
   toDateInput,
+  toWeightInput,
   type PrintFormState,
 } from "@/lib/print-form";
+
+export type PrintValues = Omit<PrintDetails, "id" | "printedAt"> & {
+  /** The value of a date input. */
+  printedAt: string;
+};
+
+/** An option of the form, priced as saving it would cost the Print. */
+type FilamentChoice = SelectableFilament & { archived?: boolean };
 
 /** The fields, live cost, and save button of a Print; render it inside a dialog. */
 export function PrintForm({
   action,
   filaments,
+  print,
 }: {
   action: (formData: FormData) => Promise<PrintFormState>;
-  /** The Filaments to choose from. */
+  /** The Filaments to choose from, besides the one the Print already uses. */
   filaments: SelectableFilament[];
+  /** Current values when editing; its image is kept unless another is chosen. */
+  print?: PrintValues;
 }) {
-  const [filamentId, setFilamentId] = useState<string | null>(null);
-  const [quantity, setQuantity] = useState("1");
-  const [filamentUsed, setFilamentUsed] = useState("");
+  const [filamentId, setFilamentId] = useState(
+    print ? String(print.filament.id) : null
+  );
+  const [quantity, setQuantity] = useState(String(print?.quantity ?? 1));
+  const [filamentUsed, setFilamentUsed] = useState(
+    print ? toWeightInput(print.filamentUsed) : ""
+  );
   const [today] = useState(() => toDateInput(new Date()));
 
-  const filament = filaments.find(({ id }) => String(id) === filamentId);
+  const choices = print ? withOwnFilament(filaments, print) : filaments;
+  const filament = choices.find(({ id }) => String(id) === filamentId);
 
   return (
     <DialogForm action={action} failedMessage={saveFailedMessage}>
@@ -50,10 +68,16 @@ export function PrintForm({
         <>
           <FormField label="Nazwa" errors={errors.name}>
             {(inputProps) => (
-              <Input {...inputProps} name="name" required autoComplete="off" />
+              <Input
+                {...inputProps}
+                name="name"
+                defaultValue={print?.name}
+                required
+                autoComplete="off"
+              />
             )}
           </FormField>
-          <ImageField errors={errors.image} />
+          <ImageField currentKey={print?.imageKey} errors={errors.image} />
           <FormField label="Filament" errors={errors.filamentId}>
             {(inputProps) => (
               <Select
@@ -71,7 +95,7 @@ export function PrintForm({
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent alignItemWithTrigger={false}>
-                  {filaments.map((option) => (
+                  {choices.map((option) => (
                     <SelectItem key={option.id} value={String(option.id)}>
                       <FilamentOption filament={option} />
                     </SelectItem>
@@ -113,22 +137,32 @@ export function PrintForm({
             filament={filament}
             quantity={parseQuantity(quantity)}
             filamentUsed={parseWeight(filamentUsed)}
+            savedCost={print?.cost}
           />
-          <DurationField errors={errors.duration} />
+          <DurationField
+            defaultMinutes={print?.duration}
+            errors={errors.duration}
+          />
           <FormField label="Data druku" errors={errors.printedAt}>
             {(inputProps) => (
               <Input
                 {...inputProps}
                 name="printedAt"
                 type="date"
-                defaultValue={today}
+                defaultValue={print?.printedAt ?? today}
                 max={today}
                 required
               />
             )}
           </FormField>
           <FormField label="Notatki (opcjonalnie)" errors={errors.notes}>
-            {(inputProps) => <Textarea {...inputProps} name="notes" />}
+            {(inputProps) => (
+              <Textarea
+                {...inputProps}
+                name="notes"
+                defaultValue={print?.notes ?? undefined}
+              />
+            )}
           </FormField>
         </>
       )}
@@ -136,7 +170,21 @@ export function PrintForm({
   );
 }
 
-function FilamentOption({ filament }: { filament: SelectableFilament }) {
+/**
+ * Adds the Print's own Filament when it is archived. Its price is the Print's
+ * Price Snapshot, which the server keeps unless another Filament is saved.
+ */
+function withOwnFilament(
+  filaments: SelectableFilament[],
+  { filament, price, priceBasis }: PrintValues
+): FilamentChoice[] {
+  const own = { ...filament, spoolPrice: price, spoolWeight: priceBasis };
+  return filaments.some(({ id }) => id === own.id)
+    ? filaments.map((other) => (other.id === own.id ? own : other))
+    : [{ ...own, archived: true }, ...filaments];
+}
+
+function FilamentOption({ filament }: { filament: FilamentChoice }) {
   return (
     <span className="flex min-w-0 items-baseline gap-2 text-left whitespace-normal">
       <ColorSwatch color={filament.colorHex} />
@@ -145,28 +193,49 @@ function FilamentOption({ filament }: { filament: SelectableFilament }) {
         <span className="whitespace-nowrap text-muted-foreground">
           {formatPricePerKilogram(filament.spoolPrice, filament.spoolWeight)}
         </span>
+        {filament.archived && (
+          <span className="text-muted-foreground"> (zarchiwizowany)</span>
+        )}
       </span>
     </span>
   );
 }
 
 /** Hours and minutes of one piece, which share their errors. */
-function DurationField({ errors }: { errors?: string[] }) {
+function DurationField({
+  defaultMinutes,
+  errors,
+}: {
+  /** The saved duration when editing. */
+  defaultMinutes?: number;
+  errors?: string[];
+}) {
   const id = useId();
   const invalid = Boolean(errors);
   const units = [
-    { name: "hours", label: "godz.", accessibleLabel: "Godziny" },
-    { name: "minutes", label: "min", accessibleLabel: "Minuty" },
+    {
+      name: "hours",
+      label: "godz.",
+      accessibleLabel: "Godziny",
+      defaultValue: defaultMinutes && Math.floor(defaultMinutes / 60),
+    },
+    {
+      name: "minutes",
+      label: "min",
+      accessibleLabel: "Minuty",
+      defaultValue: defaultMinutes && defaultMinutes % 60,
+    },
   ];
 
   return (
     <Field data-invalid={invalid} aria-labelledby={`${id}-title`}>
       <FieldTitle id={`${id}-title`}>Czas druku na sztukę</FieldTitle>
       <div className="grid grid-cols-2 gap-4">
-        {units.map(({ name, label, accessibleLabel }) => (
+        {units.map(({ name, label, accessibleLabel, defaultValue }) => (
           <div key={name} className="flex items-center gap-2">
             <Input
               name={name}
+              defaultValue={defaultValue}
               aria-label={accessibleLabel}
               aria-invalid={invalid}
               aria-describedby={invalid ? `${id}-error` : undefined}
@@ -189,29 +258,38 @@ function LiveCost({
   filament,
   quantity,
   filamentUsed,
+  savedCost,
 }: {
   filament?: SelectableFilament;
   /** Null while the entered value is invalid, like the weight. */
   quantity: number | null;
   filamentUsed: number | null;
+  /** The current Print Cost when editing, shown once the new one differs. */
+  savedCost?: number;
 }) {
   const costOf = (pieces: number | null) =>
     filament && pieces && filamentUsed
-      ? formatPrice(
-          calculatePrintCost({
-            filamentUsed,
-            quantity: pieces,
-            price: filament.spoolPrice,
-            priceBasis: filament.spoolWeight,
-          })
-        )
-      : "—";
+      ? calculatePrintCost({
+          filamentUsed,
+          quantity: pieces,
+          price: filament.spoolPrice,
+          priceBasis: filament.spoolWeight,
+        })
+      : null;
+  const show = (cost: number | null) =>
+    cost === null ? "—" : formatPrice(cost);
+
+  const cost = costOf(quantity);
+  const changed = savedCost !== undefined && cost !== savedCost;
 
   return (
     <dl className="flex flex-col gap-2 rounded-lg border bg-muted/50 p-3">
-      <CostRow label="Koszt" value={costOf(quantity)} />
+      {changed && (
+        <CostRow label="Obecny koszt" value={formatPrice(savedCost)} />
+      )}
+      <CostRow label={changed ? "Nowy koszt" : "Koszt"} value={show(cost)} />
       {quantity !== null && quantity > 1 && (
-        <CostRow label="Koszt jednej sztuki" value={costOf(1)} />
+        <CostRow label="Koszt jednej sztuki" value={show(costOf(1))} />
       )}
       <CostRow
         label="Cena filamentu"

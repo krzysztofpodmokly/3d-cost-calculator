@@ -1,16 +1,26 @@
 import type { ReactNode } from "react";
 import Image from "next/image";
 import { ColorSwatch } from "@/components/color-swatch";
+import { EditPrintDialog } from "@/components/print-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { SelectableFilament } from "@/lib/filaments";
 import { formatDate, formatDuration, formatWeight } from "@/lib/format";
 import {
   calculatePrintCost,
   formatPrice,
   formatPricePerKilogram,
 } from "@/lib/pricing";
+import { toDateInput } from "@/lib/print-form";
 import type { PrintDetails } from "@/lib/products";
 
-export function PrintCard({ print }: { print: PrintDetails }) {
+export function PrintCard({
+  print,
+  filaments,
+}: {
+  print: PrintDetails;
+  /** The Filaments to choose from when editing. */
+  filaments: SelectableFilament[];
+}) {
   const { filament, quantity } = print;
   // With one piece, both values would be the same.
   const perPiece = (value: string) =>
@@ -28,7 +38,7 @@ export function PrintCard({ print }: { print: PrintDetails }) {
           className="object-cover"
         />
       </div>
-      <div className="flex flex-col gap-4 p-4">
+      <div className="flex flex-1 flex-col gap-4 p-4">
         <h3 className="font-medium wrap-anywhere">{print.name}</h3>
         <dl className="flex flex-col gap-3 text-sm">
           <PrintRow label="Filament">
@@ -76,6 +86,16 @@ export function PrintCard({ print }: { print: PrintDetails }) {
             </div>
           )}
         </dl>
+        <div className="mt-auto flex gap-2">
+          <EditPrintDialog
+            print={{
+              ...print,
+              // Written here, as the browser may be in another time zone.
+              printedAt: toDateInput(print.printedAt),
+            }}
+            filaments={filaments}
+          />
+        </div>
       </div>
     </article>
   );
@@ -119,6 +139,7 @@ export function PrintCardSkeleton() {
       <div className="flex flex-col gap-4 p-4">
         <Skeleton className="h-6 w-2/3" />
         <Skeleton className="h-52" />
+        <Skeleton className="h-8 w-24" />
       </div>
     </div>
   );

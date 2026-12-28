@@ -197,6 +197,7 @@ describe("getProduct", () => {
         id,
         ...print,
         filament: {
+          id: filament.id,
           manufacturer: "Devil Design",
           name: "PLA",
           colorName: "White",
