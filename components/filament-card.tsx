@@ -1,6 +1,7 @@
 import { ExternalLinkIcon } from "lucide-react";
 import { CardRow } from "@/components/card-row";
 import { ColorSwatch } from "@/components/color-swatch";
+import { EditFilamentDialog } from "@/components/filament-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { CatalogFilament } from "@/lib/filaments";
 import {
@@ -51,18 +52,21 @@ export function FilamentCard({
           {formatPrintCount(filament.printCount)}
         </CardRow>
       </dl>
-      {filament.url && (
-        <a
-          href={filament.url}
-          target="_blank"
-          rel="noreferrer"
-          aria-label={`Strona sklepu: ${fullName}, ${filament.colorName} (otwiera się w nowej karcie)`}
-          className="mt-auto inline-flex items-center gap-1.5 self-start rounded-sm text-sm underline underline-offset-4 outline-none hover:text-muted-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-        >
-          Strona sklepu
-          <ExternalLinkIcon aria-hidden className="size-3.5" />
-        </a>
-      )}
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <EditFilamentDialog filament={filament} />
+        {filament.url && (
+          <a
+            href={filament.url}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={`Strona sklepu: ${fullName}, ${filament.colorName} (otwiera się w nowej karcie)`}
+            className="inline-flex items-center gap-1.5 rounded-sm text-sm underline underline-offset-4 outline-none hover:text-muted-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            Strona sklepu
+            <ExternalLinkIcon aria-hidden className="size-3.5" />
+          </a>
+        )}
+      </div>
     </article>
   );
 }
@@ -75,6 +79,7 @@ export function FilamentCardSkeleton() {
         <Skeleton className="h-5 w-1/3" />
       </div>
       <Skeleton className="h-40" />
+      <Skeleton className="h-8 w-24" />
     </div>
   );
 }

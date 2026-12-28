@@ -35,7 +35,7 @@ import {
 
 /** What a Server Action that saves a form returns. */
 type FormState = {
-  fieldErrors?: { image?: string[] };
+  fieldErrors?: { image?: string[]; [field: string]: string[] | undefined };
   /** A failure that concerns no single field. */
   formError?: string;
   /** Saved without opening another page, so the dialog closes. */

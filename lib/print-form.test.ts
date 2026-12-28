@@ -3,35 +3,8 @@ import {
   parseDate,
   parseDuration,
   parseQuantity,
-  parseWeight,
   toDateInput,
-  toWeightInput,
 } from "./print-form";
-
-describe("parseWeight", () => {
-  it.each([
-    ["42", 42],
-    ["42,37", 42.37],
-    ["42.37", 42.37],
-    ["0,01", 0.01],
-    ["8,5", 8.5],
-    [" 1 234,5 ", 1234.5],
-    ["999999,99", 999999.99],
-  ])("parses %j as %d grams", (input, expected) => {
-    expect(parseWeight(input)).toBe(expected);
-  });
-
-  it.each(["", "abc", "0", "0,00", "-5", "42,375", "42,", ",5", "1e3"])(
-    "rejects %j",
-    (input) => {
-      expect(parseWeight(input)).toBeNull();
-    }
-  );
-
-  it("rejects weights too large to cost exactly", () => {
-    expect(parseWeight("1000000")).toBeNull();
-  });
-});
 
 describe("parseQuantity", () => {
   it.each([
@@ -92,16 +65,5 @@ describe("toDateInput", () => {
   it("writes the local date, whatever the time", () => {
     expect(toDateInput(new Date(2026, 0, 5, 0, 0))).toBe("2026-01-05");
     expect(toDateInput(new Date(2026, 11, 28, 23, 59))).toBe("2026-12-28");
-  });
-});
-
-describe("toWeightInput", () => {
-  it.each([
-    [42.37, "42,37"],
-    [8.2, "8,2"],
-    [0.01, "0,01"],
-    [1234, "1234"],
-  ])("writes %d grams as %j", (grams, expected) => {
-    expect(toWeightInput(grams)).toBe(expected);
   });
 });

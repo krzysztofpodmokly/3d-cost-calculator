@@ -28,6 +28,12 @@ export function formatPrice(amount: number): string {
   return `${priceFormatter.format(amount / 100)} zł`;
 }
 
+/** Writes an amount in grosze as a price input shows it, e.g. 123456 → "1234,56". */
+export function toPriceInput(amount: number): string {
+  assertInteger(amount, "amount");
+  return (amount / 100).toFixed(2).replace(".", ",");
+}
+
 /** Price per gram in grosze (may be fractional), e.g. 8900 for 1000 g → 8.9. */
 export function pricePerGram(price: number, priceBasis: number): number {
   assertNonNegative(price, "price");

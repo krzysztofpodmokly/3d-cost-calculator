@@ -35,7 +35,17 @@ export function formatPrintCount(count: number): string {
   return `${count} wydruków`;
 }
 
-/** Names a Material for display; only "Other" needs translating. */
+/** The display name of every Material, in the order the Filament form offers them. */
+export const materialNames: Record<FilamentMaterial, string> = {
+  PLA: "PLA",
+  PETG: "PETG",
+  ABS: "ABS",
+  ASA: "ASA",
+  TPU: "TPU",
+  Other: "Inny",
+};
+
+/** Names a Material for display. */
 export function formatMaterial(material: FilamentMaterial): string {
-  return material === "Other" ? "Inny" : material;
+  return materialNames[material];
 }
