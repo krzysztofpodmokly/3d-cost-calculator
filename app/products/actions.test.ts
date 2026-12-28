@@ -1,13 +1,13 @@
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { buffer } from "node:stream/consumers";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { products } from "@/db/schema";
-import { openFile } from "@/lib/storage";
+import { openFile, saveFile } from "@/lib/storage";
 import { createTestDb, type TestDb } from "@/test/setup";
-import { createProduct } from "./actions";
+import { createProduct, updateProduct } from "./actions";
 
 let testDb: TestDb;
 let directory: string;
@@ -151,6 +151,167 @@ describe("createProduct", () => {
     });
 
     expect(testDb.select().from(products).all()).toEqual([]);
+    expect(await readdir(directory)).toEqual([]);
+  });
+});
+
+describe("updateProduct", () => {
+  const noImage = new File([], "");
+  const jpg = Buffer.from("ffd8ffe000104a46494600", "hex");
+  const newImage = new File([jpg], "new.jpg", { type: "image/jpeg" });
+
+  async function addProduct(name: string, slug: string) {
+    const { key } = await saveFile(png, "png");
+    return testDb
+      .insert(products)
+      .values({ name, slug, description: "Stary opis", imageKey: key })
+      .returning()
+      .get();
+  }
+
+  function readProduct(id: number) {
+    return testDb.select().from(products).where(eq(products.id, id)).get();
+  }
+
+  it("keeps the image and the slug when only the description changes", async () => {
+    await addProduct("Neon", "neon");
+    const product = await addProduct("Neon", "neon-2");
+
+    expect(
+      await updateProduct(
+        product.id,
+        productForm({ name: " Neon ", description: " Nowy ", image: noImage })
+      )
+    ).toEqual({ saved: true });
+
+    expect(readProduct(product.id)).toMatchObject({
+      name: "Neon",
+      slug: "neon-2",
+      description: "Nowy",
+      imageKey: product.imageKey,
+    });
+    expect(await readdir(directory)).toContain(product.imageKey);
+  });
+
+  it("stores a blank description as null", async () => {
+    const product = await addProduct("Neon", "neon");
+
+    await updateProduct(
+      product.id,
+      productForm({ name: "Neon", description: " ", image: noImage })
+    );
+
+    expect(readProduct(product.id)?.description).toBeNull();
+  });
+
+  it("replaces the image and deletes the old file", async () => {
+    const product = await addProduct("Neon", "neon");
+
+    expect(
+      await updateProduct(
+        product.id,
+        productForm({ name: "Neon", image: newImage })
+      )
+    ).toEqual({ saved: true });
+
+    const imageKey = readProduct(product.id)!.imageKey;
+    expect(imageKey).toMatch(/\.jpg$/);
+    expect(await readdir(directory)).toEqual([imageKey]);
+    expect(await buffer((await openFile(imageKey))!.stream)).toEqual(jpg);
+  });
+
+  it("opens the new address after a rename", async () => {
+    const product = await addProduct("Neon", "neon");
+    await addProduct("Żółw", "zolw");
+
+    await expect(
+      updateProduct(product.id, productForm({ name: "Żółw", image: noImage }))
+    ).rejects.toThrow(new Error("Redirected to /products/zolw-2"));
+
+    expect(readProduct(product.id)?.slug).toBe("zolw-2");
+  });
+
+  it("does not count the Product's own slug as taken", async () => {
+    const product = await addProduct("Neon", "neon");
+
+    expect(
+      await updateProduct(
+        product.id,
+        productForm({ name: "NEON!", image: noImage })
+      )
+    ).toEqual({ saved: true });
+
+    expect(readProduct(product.id)).toMatchObject({
+      name: "NEON!",
+      slug: "neon",
+    });
+  });
+
+  it.each([
+    ["a blank name", { name: " " }, { name: ["Podaj nazwę produktu."] }],
+    [
+      "an unsupported image",
+      { image: new File(["<svg/>"], "neon.png") },
+      { image: ["Wybierz zdjęcie w formacie JPG, PNG lub WebP."] },
+    ],
+    // The form leaves the field out when the image is too large to send.
+    [
+      "a missing image field",
+      { image: null },
+      { image: ["Dodaj zdjęcie produktu."] },
+    ],
+  ])("rejects %s and changes nothing", async (_case, input, fieldErrors) => {
+    const product = await addProduct("Neon", "neon");
+
+    expect(await updateProduct(product.id, productForm(input))).toEqual({
+      fieldErrors,
+    });
+
+    expect(readProduct(product.id)).toEqual(product);
+    expect(await readdir(directory)).toEqual([product.imageKey]);
+  });
+
+  it("keeps the old image when the database write fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const product = await addProduct("Neon", "neon");
+    testDb.run(
+      sql`create trigger fail before update on products begin select raise(abort, 'disk full'); end`
+    );
+
+    expect(
+      await updateProduct(product.id, productForm({ image: newImage }))
+    ).toEqual({
+      formError: "Nie udało się zapisać produktu. Spróbuj ponownie.",
+    });
+
+    expect(readProduct(product.id)).toEqual(product);
+    expect(await readdir(directory)).toEqual([product.imageKey]);
+  });
+
+  it("succeeds and logs when the old file cannot be deleted", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const product = await addProduct("Neon", "neon");
+    // A directory in place of the file makes the deletion fail.
+    const oldFile = path.join(directory, product.imageKey);
+    await rm(oldFile);
+    await mkdir(oldFile);
+
+    expect(
+      await updateProduct(
+        product.id,
+        productForm({ name: "Neon", image: newImage })
+      )
+    ).toEqual({ saved: true });
+
+    expect(readProduct(product.id)?.imageKey).toMatch(/\.jpg$/);
+    expect(log).toHaveBeenCalledOnce();
+  });
+
+  it("reports a Product that no longer exists and stores nothing", async () => {
+    expect(await updateProduct(1, productForm({ image: newImage }))).toEqual({
+      formError: "Ten produkt już nie istnieje.",
+    });
+
     expect(await readdir(directory)).toEqual([]);
   });
 });

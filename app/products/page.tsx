@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { AddProductDialog } from "@/components/add-product-dialog";
+import { AddProductDialog } from "@/components/product-dialog";
 import { ProductCard, ProductCardSkeleton } from "@/components/product-card";
 import {
   Empty,

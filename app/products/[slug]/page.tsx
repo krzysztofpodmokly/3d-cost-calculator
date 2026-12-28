@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
+import { EditProductDialog } from "@/components/product-dialog";
 import { formatDuration, formatWeight } from "@/lib/format";
 import { formatPrice } from "@/lib/pricing";
 import { getProduct } from "@/lib/products";
@@ -37,9 +38,19 @@ export default async function ProductPage({
       </div>
       <div className="flex min-w-0 flex-col gap-6">
         <div className="flex flex-col gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight wrap-anywhere">
-            {product.name}
-          </h1>
+          <div className="flex items-start justify-between gap-4">
+            <h1 className="min-w-0 text-2xl font-semibold tracking-tight wrap-anywhere">
+              {product.name}
+            </h1>
+            <EditProductDialog
+              product={{
+                id: product.id,
+                name: product.name,
+                description: product.description,
+                imageKey: product.imageKey,
+              }}
+            />
+          </div>
           {product.description && (
             <p className="whitespace-pre-line text-muted-foreground wrap-anywhere">
               {product.description}
