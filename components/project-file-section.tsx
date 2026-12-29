@@ -8,6 +8,7 @@ import { DeleteDialog } from "@/components/delete-dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { formatFileSize } from "@/lib/format";
+import type { ProductDetails } from "@/lib/products";
 import {
   findContentProblem,
   headSize,
@@ -29,7 +30,7 @@ export function ProjectFileSection({
   file,
 }: {
   productId: number;
-  file: { name: string; size: number } | null;
+  file: ProductDetails["projectFile"];
 }) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);

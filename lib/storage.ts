@@ -5,8 +5,7 @@
 // runs this module outside Next.js.
 
 import { randomUUID } from "node:crypto";
-import { createReadStream } from "node:fs";
-import { mkdir, open, rename, rm, stat } from "node:fs/promises";
+import { mkdir, open, rename, rm } from "node:fs/promises";
 import path from "node:path";
 import type { Readable } from "node:stream";
 
@@ -73,8 +72,15 @@ export async function openFile(
 ): Promise<{ stream: Readable; size: number } | null> {
   const target = resolveKey(key);
   try {
-    const { size } = await stat(target);
-    return { stream: createReadStream(target), size };
+    // Opened right away, so deleting the file cannot break a started read.
+    const file = await open(target);
+    try {
+      const { size } = await file.stat();
+      return { stream: file.createReadStream(), size };
+    } catch (error) {
+      await file.close();
+      throw error;
+    }
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
     throw error;
