@@ -5,10 +5,16 @@ import { eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createPrint } from "@/app/products/[slug]/actions";
 import { filaments, prints, products, type NewFilament } from "@/db/schema";
-import { listSelectableFilaments } from "@/lib/filaments";
+import { listCatalogFilaments, listSelectableFilaments } from "@/lib/filaments";
 import { getProduct } from "@/lib/products";
 import { createTestDb, type TestDb } from "@/test/setup";
-import { createFilament, updateFilament } from "./actions";
+import {
+  archiveFilament,
+  createFilament,
+  deleteFilament,
+  restoreFilament,
+  updateFilament,
+} from "./actions";
 
 let testDb: TestDb;
 
@@ -223,62 +229,62 @@ describe("createFilament", () => {
   });
 });
 
+const priceUpdatedAt = new Date(2026, 5, 1, 12);
+
+/** Adds the Filament that `filamentForm()` describes, priced in June. */
+function addFilament(values: Partial<NewFilament> = {}) {
+  return testDb
+    .insert(filaments)
+    .values({
+      manufacturer: "Devil Design",
+      name: "PLA Basic",
+      material: "PLA",
+      colorName: "Biały",
+      spoolWeight: 1000,
+      spoolPrice: 8900,
+      priceUpdatedAt,
+      ...values,
+    })
+    .returning()
+    .get();
+}
+
+function addProduct() {
+  return testDb
+    .insert(products)
+    .values({ name: "Neon", slug: "neon", imageKey: "neon.png" })
+    .returning()
+    .get();
+}
+
+/** Adds a Print of 100 g for each Price Snapshot, one of them overridden. */
+function addPrints(filamentId: number) {
+  const print = {
+    productId: addProduct().id,
+    filamentId,
+    imageKey: "print.png",
+    filamentUsed: 100,
+    duration: 30,
+    priceBasis: 1000,
+  };
+  testDb
+    .insert(prints)
+    .values([
+      { ...print, name: "Podstawa", price: 8900, cost: 890 },
+      {
+        ...print,
+        name: "Klips",
+        price: 5000,
+        cost: 500,
+        priceOverridden: true,
+      },
+    ])
+    .run();
+}
+
+const readPrints = () => testDb.select().from(prints).all();
+
 describe("updateFilament", () => {
-  const priceUpdatedAt = new Date(2026, 5, 1, 12);
-
-  /** Adds the Filament that `filamentForm()` describes, priced in June. */
-  function addFilament(values: Partial<NewFilament> = {}) {
-    return testDb
-      .insert(filaments)
-      .values({
-        manufacturer: "Devil Design",
-        name: "PLA Basic",
-        material: "PLA",
-        colorName: "Biały",
-        spoolWeight: 1000,
-        spoolPrice: 8900,
-        priceUpdatedAt,
-        ...values,
-      })
-      .returning()
-      .get();
-  }
-
-  function addProduct() {
-    return testDb
-      .insert(products)
-      .values({ name: "Neon", slug: "neon", imageKey: "neon.png" })
-      .returning()
-      .get();
-  }
-
-  /** Adds a Print of 100 g for each Price Snapshot, one of them overridden. */
-  function addPrints(filamentId: number) {
-    const print = {
-      productId: addProduct().id,
-      filamentId,
-      imageKey: "print.png",
-      filamentUsed: 100,
-      duration: 30,
-      priceBasis: 1000,
-    };
-    testDb
-      .insert(prints)
-      .values([
-        { ...print, name: "Podstawa", price: 8900, cost: 890 },
-        {
-          ...print,
-          name: "Klips",
-          price: 5000,
-          cost: 500,
-          priceOverridden: true,
-        },
-      ])
-      .run();
-  }
-
-  const readPrints = () => testDb.select().from(prints).all();
-
   it("saves all fields of only that Filament and refreshes the pages", async () => {
     const { id } = addFilament();
     const other = addFilament({ colorName: "Czarny" });
@@ -465,5 +471,129 @@ describe("updateFilament", () => {
     ).toEqual(saveFailed);
 
     expect(readFilaments()).toEqual([filament]);
+  });
+});
+
+describe("archiveFilament and restoreFilament", () => {
+  const ids = (list: { id: number }[]) => list.map(({ id }) => id);
+
+  it("moves only that Filament to the archived ones, and back", async () => {
+    const { id } = addFilament();
+    const other = addFilament({ colorName: "Czarny" });
+
+    expect(await archiveFilament(id)).toEqual({});
+
+    let catalog = await listCatalogFilaments();
+    expect(ids(catalog.active)).toEqual([other.id]);
+    expect(ids(catalog.archived)).toEqual([id]);
+    expect(ids(await listSelectableFilaments())).toEqual([other.id]);
+    expect(revalidated.sort()).toEqual(["/filaments", "/products/[slug]"]);
+
+    revalidated.length = 0;
+    expect(await restoreFilament(id)).toEqual({});
+
+    catalog = await listCatalogFilaments();
+    expect(ids(catalog.active).sort()).toEqual([id, other.id]);
+    expect(catalog.archived).toEqual([]);
+    expect(ids(await listSelectableFilaments()).sort()).toEqual([id, other.id]);
+    expect(revalidated.sort()).toEqual(["/filaments", "/products/[slug]"]);
+  });
+
+  it("changes no Print and keeps the price and its date", async () => {
+    const { id } = addFilament();
+    addPrints(id);
+    const before = readPrints();
+
+    for (const action of [archiveFilament, restoreFilament]) {
+      expect(await action(id)).toEqual({});
+
+      expect(readPrints()).toEqual(before);
+      expect(readFilaments()).toMatchObject([
+        { spoolPrice: 8900, spoolWeight: 1000, priceUpdatedAt },
+      ]);
+    }
+  });
+
+  it.each([
+    ["archiving", archiveFilament],
+    ["restoring", restoreFilament],
+  ])("reports a Filament that is gone when %s", async (_case, action) => {
+    expect(await action(1)).toEqual({
+      error: "Ten filament już nie istnieje.",
+    });
+  });
+
+  it.each([
+    ["archive", archiveFilament, null],
+    ["restore", restoreFilament, new Date(2026, 6, 1)],
+  ])(
+    "changes nothing when the database write to %s fails",
+    async (verb, action, archivedAt) => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const filament = addFilament({ archivedAt });
+      testDb.run(
+        sql`create trigger fail before update on filaments begin select raise(abort, 'disk full'); end`
+      );
+
+      expect(await action(filament.id)).toEqual({
+        error:
+          verb === "archive"
+            ? "Nie udało się zarchiwizować filamentu. Spróbuj ponownie."
+            : "Nie udało się przywrócić filamentu. Spróbuj ponownie.",
+      });
+
+      expect(readFilaments()).toEqual([filament]);
+      expect(revalidated).toEqual([]);
+    }
+  );
+});
+
+describe("deleteFilament", () => {
+  it.each([null, new Date(2026, 6, 1)])(
+    "deletes only that unused Filament and refreshes the pages (archived: %s)",
+    async (archivedAt) => {
+      const { id } = addFilament({ archivedAt });
+      const other = addFilament({ colorName: "Czarny" });
+
+      expect(await deleteFilament(id)).toEqual({});
+
+      expect(readFilaments()).toEqual([other]);
+      expect(revalidated.sort()).toEqual(["/filaments", "/products/[slug]"]);
+    }
+  );
+
+  it("refuses to delete a used Filament and suggests archiving", async () => {
+    const filament = addFilament();
+    addPrints(filament.id);
+    const before = readPrints();
+
+    expect(await deleteFilament(filament.id)).toEqual({
+      error:
+        "Tego filamentu używa już wydruk, więc nie można go usunąć. Możesz go zarchiwizować.",
+    });
+
+    expect(readFilaments()).toEqual([filament]);
+    expect(readPrints()).toEqual(before);
+  });
+
+  it("counts a Filament that is already gone as deleted and refreshes the pages", async () => {
+    expect(await deleteFilament(1)).toEqual({});
+
+    expect(revalidated.sort()).toEqual(["/filaments", "/products/[slug]"]);
+  });
+
+  it("changes nothing when the database delete fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const filament = addFilament();
+    testDb.run(
+      sql`create trigger fail before delete on filaments begin select raise(abort, 'disk full'); end`
+    );
+
+    expect(await deleteFilament(filament.id)).toEqual({
+      error: "Nie udało się usunąć filamentu. Spróbuj ponownie.",
+    });
+
+    expect(readFilaments()).toEqual([filament]);
+    expect(revalidated).toEqual([]);
   });
 });

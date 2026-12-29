@@ -5,6 +5,7 @@ import { createFilament, updateFilament } from "@/app/filaments/actions";
 import { FilamentForm, type FilamentValues } from "@/components/filament-form";
 import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
+import { formatFilamentName } from "@/lib/format";
 
 /** The add button with its dialog. */
 export function AddFilamentDialog({
@@ -41,7 +42,7 @@ export function EditFilamentDialog({
       trigger={
         <Button
           variant="outline"
-          aria-label={`Edytuj filament ${filament.manufacturer} ${filament.name}, ${filament.colorName}`}
+          aria-label={`Edytuj filament ${formatFilamentName(filament)}`}
         />
       }
       content={

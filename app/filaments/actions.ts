@@ -4,11 +4,15 @@ import { revalidatePath } from "next/cache";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { filamentMaterials, filaments } from "@/db/schema";
+import { filamentMaterials, filaments, prints } from "@/db/schema";
 import {
+  archiveFailedMessage,
+  deleteFailedMessage,
   filamentNotFoundMessage,
+  filamentUsedMessage,
   parseColorHex,
   parseSpoolPrice,
+  restoreFailedMessage,
   saveFailedMessage,
   type FilamentFormState,
 } from "@/lib/filament-form";
@@ -44,6 +48,7 @@ const filamentSchema = z.object({
 });
 
 class FilamentNotFoundError extends Error {}
+class FilamentUsedError extends Error {}
 
 /** Adds a Filament to the Catalog, with its price dated now. */
 export async function createFilament(
@@ -87,6 +92,57 @@ export async function updateFilament(
 
   refreshFilaments();
   return { saved: true };
+}
+
+/** Archives a Filament, so it is no longer offered for new Prints. */
+export async function archiveFilament(id: number): Promise<{ error?: string }> {
+  return setArchivedAt(id, new Date(), archiveFailedMessage);
+}
+
+/** Restores an Archived Filament, so it is offered for new Prints again. */
+export async function restoreFilament(id: number): Promise<{ error?: string }> {
+  return setArchivedAt(id, null, restoreFailedMessage);
+}
+
+/**
+ * Deletes a Filament that no Print uses. One that is already gone counts as
+ * deleted.
+ */
+export async function deleteFilament(id: number): Promise<{ error?: string }> {
+  try {
+    deleteFilamentRow(id);
+  } catch (error) {
+    if (error instanceof FilamentUsedError) {
+      return { error: filamentUsedMessage };
+    }
+    console.error("Deleting a Filament failed", error);
+    return { error: deleteFailedMessage };
+  }
+
+  refreshFilaments();
+  return {};
+}
+
+function setArchivedAt(
+  id: number,
+  archivedAt: Date | null,
+  failedMessage: string
+): { error?: string } {
+  let changes: number;
+  try {
+    ({ changes } = getDb()
+      .update(filaments)
+      .set({ archivedAt })
+      .where(eq(filaments.id, id))
+      .run());
+  } catch (error) {
+    console.error("Archiving or restoring a Filament failed", error);
+    return { error: failedMessage };
+  }
+  if (changes === 0) return { error: filamentNotFoundMessage };
+
+  refreshFilaments();
+  return {};
 }
 
 /** Refreshes the Catalog and the Product pages, which show and offer Filaments. */
@@ -135,6 +191,21 @@ function updateFilamentRow(
       .set({ ...changes, ...(priceChanged && { priceUpdatedAt: new Date() }) })
       .where(eq(filaments.id, id))
       .run();
+  });
+}
+
+/** Deletes a Filament; the foreign key would also stop deleting a used one. */
+function deleteFilamentRow(id: number): void {
+  getDb().transaction((tx) => {
+    const print = tx
+      .select({ id: prints.id })
+      .from(prints)
+      .where(eq(prints.filamentId, id))
+      .limit(1)
+      .get();
+    if (print) throw new FilamentUsedError();
+
+    tx.delete(filaments).where(eq(filaments.id, id)).run();
   });
 }
 
