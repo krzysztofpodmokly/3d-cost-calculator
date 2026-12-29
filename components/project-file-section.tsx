@@ -1,10 +1,16 @@
 "use client";
 
 import { useRef, useState, useTransition, type ChangeEvent } from "react";
-import { DownloadIcon, LoaderCircleIcon, UploadIcon } from "lucide-react";
+import {
+  BoxIcon,
+  DownloadIcon,
+  LoaderCircleIcon,
+  UploadIcon,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { deleteProjectFile } from "@/app/products/[slug]/actions";
 import { DeleteDialog } from "@/components/delete-dialog";
+import { ProjectFilePreview } from "@/components/project-file-preview";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 import { formatFileSize } from "@/lib/format";
@@ -24,7 +30,7 @@ const acceptedFiles = projectFileFormats
   .flatMap(({ extension, mimeType }) => [`.${extension}`, mimeType])
   .join(",");
 
-/** Shows a Product's Project File with its upload, download, and deletion. */
+/** Shows a Product's Project File with its upload, download, preview, and deletion. */
 export function ProjectFileSection({
   productId,
   file,
@@ -43,9 +49,12 @@ export function ProjectFileSection({
   const [refreshing, startRefresh] = useTransition();
   const [error, setError] = useState<string>();
   const [announcement, setAnnouncement] = useState("");
+  const [previewOpen, setPreviewOpen] = useState(false);
 
   // Unique, as Next.js may keep other Product pages hidden in the document.
   const id = `project-file-${productId}`;
+  const url = `/project-files/${productId}`;
+  const importLoader = file && projectFileFormatOf(file.name)?.importLoader;
   const busy = progress !== undefined || refreshing;
   // Once everything is sent, the server may already have saved the file.
   const cancellable = progress !== undefined && progress < 1;
@@ -100,6 +109,7 @@ export function ProjectFileSection({
     const result = await deleteProjectFile(productId);
     if (!result.error) {
       setError(undefined);
+      setPreviewOpen(false);
       setAnnouncement("Plik został usunięty.");
     }
     return result;
@@ -165,13 +175,24 @@ export function ProjectFileSection({
       <div className="flex flex-wrap gap-2">
         {file && (
           <a
-            href={`/project-files/${productId}`}
+            href={url}
             download={file.name}
             className={buttonVariants({ variant: "outline" })}
           >
             <DownloadIcon data-icon="inline-start" />
             Pobierz
           </a>
+        )}
+        {importLoader && (
+          <Button
+            variant="outline"
+            aria-expanded={previewOpen}
+            aria-controls={`${id}-preview`}
+            onClick={() => setPreviewOpen(!previewOpen)}
+          >
+            <BoxIcon data-icon="inline-start" />
+            {previewOpen ? "Zamknij podgląd" : "Podgląd 3D"}
+          </Button>
         )}
         <Button
           id={`${id}-upload`}
@@ -217,6 +238,16 @@ export function ProjectFileSection({
           />
         )}
       </div>
+      {/* Once a new file is saved, the old one is not shown while refreshing. */}
+      {file && importLoader && previewOpen && !refreshing && (
+        <ProjectFilePreview
+          key={file.key}
+          id={`${id}-preview`}
+          url={url}
+          fileName={file.name}
+          importLoader={importLoader}
+        />
+      )}
     </section>
   );
 }

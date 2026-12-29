@@ -75,8 +75,11 @@ export type ProductDetails = {
   name: string;
   description: string | null;
   imageKey: string;
-  /** The Project File's original name and its size in bytes. */
-  projectFile: { name: string; size: number } | null;
+  /**
+   * The Project File's original name and its size in bytes. The key changes
+   * whenever the file is replaced.
+   */
+  projectFile: { key: string; name: string; size: number } | null;
   /** In the order they were added. */
   prints: PrintDetails[];
   /** Product Cost in grosze. */
@@ -101,6 +104,7 @@ export const getProduct = cache(
         name: products.name,
         description: products.description,
         imageKey: products.imageKey,
+        projectFileKey: products.projectFileKey,
         projectFileName: products.projectFileName,
         projectFileSize: products.projectFileSize,
       })
@@ -108,7 +112,8 @@ export const getProduct = cache(
       .where(eq(products.slug, slug))
       .get();
     if (!row) return undefined;
-    const { projectFileName, projectFileSize, ...product } = row;
+    const { projectFileKey, projectFileName, projectFileSize, ...product } =
+      row;
 
     const rows: PrintDetails[] = db
       .select({
@@ -143,8 +148,14 @@ export const getProduct = cache(
     return {
       ...product,
       projectFile:
-        projectFileName !== null && projectFileSize !== null
-          ? { name: projectFileName, size: projectFileSize }
+        projectFileKey !== null &&
+        projectFileName !== null &&
+        projectFileSize !== null
+          ? {
+              key: projectFileKey,
+              name: projectFileName,
+              size: projectFileSize,
+            }
           : null,
       prints: rows,
       cost: sumCosts(rows.map(({ cost }) => cost)),

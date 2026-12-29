@@ -3,6 +3,7 @@ import {
   formatDate,
   formatDuration,
   formatFileSize,
+  formatLength,
   formatMaterial,
   formatPrintCount,
   formatWeight,
@@ -21,6 +22,16 @@ describe("formatWeight", () => {
 
   it("hides floating-point noise from summed weights", () => {
     expect(formatWeight(0.1 + 0.2)).toBe("0,3 g");
+  });
+});
+
+describe("formatLength", () => {
+  it.each([
+    [5, "5 mm"],
+    [42.374, "42,37 mm"],
+    [12.000001, "12 mm"],
+  ])("formats %d millimetres as %j", (millimetres, expected) => {
+    expect(formatLength(millimetres)).toBe(expected);
   });
 });
 

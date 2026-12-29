@@ -1,5 +1,8 @@
 // The single list of supported Project File formats, for the file input,
-// uploads, validation, and downloads. Runs in the browser and on the server.
+// uploads, validation, downloads, and the preview. Runs in the browser and on
+// the server.
+
+import type { ModelLoader } from "@/lib/model-loader";
 
 export type ProjectFileFormat = {
   extension: string;
@@ -11,6 +14,8 @@ export type ProjectFileFormat = {
   upAxis: "z";
   /** Checks the file type by its first `headSize` bytes and its size in bytes. */
   matches: (head: Uint8Array, size: number) => boolean;
+  /** Imports the preview's loader on demand; null when there is no preview. */
+  importLoader: (() => Promise<ModelLoader>) | null;
 };
 
 export const projectFileFormats: readonly ProjectFileFormat[] = [
@@ -22,6 +27,7 @@ export const projectFileFormats: readonly ProjectFileFormat[] = [
     upAxis: "z",
     // A 3MF is a ZIP archive.
     matches: (head) => /^PK\x03\x04/.test(toText(head)),
+    importLoader: async () => (await import("@/lib/load-3mf")).load3mf,
   },
   {
     extension: "stl",
@@ -30,6 +36,7 @@ export const projectFileFormats: readonly ProjectFileFormat[] = [
     unit: "millimeter",
     upAxis: "z",
     matches: (head, size) => isBinaryStl(head, size) || isTextStl(head),
+    importLoader: null,
   },
 ];
 
@@ -46,6 +53,8 @@ export const projectFileHint = `${formatNames}, najwyżej 100 MB.`;
 
 export const projectFileUploadFailedMessage =
   "Nie udało się wysłać pliku. Spróbuj ponownie.";
+export const projectFilePreviewFailedMessage =
+  "Nie udało się wyświetlić podglądu. Plik nadal możesz pobrać.";
 export const projectFileDeleteFailedMessage =
   "Nie udało się usunąć pliku. Spróbuj ponownie.";
 

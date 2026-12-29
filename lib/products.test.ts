@@ -132,7 +132,7 @@ describe("getProduct", () => {
     });
   });
 
-  it("returns the name and size of the Project File", async () => {
+  it("returns the key, name, and size of the Project File", async () => {
     insertProduct("cafe", new Date("2026-01-01"));
     testDb
       .update(products)
@@ -145,6 +145,7 @@ describe("getProduct", () => {
       .run();
 
     expect((await getProduct("cafe"))?.projectFile).toEqual({
+      key: "key.3mf",
       name: "Neon Róża.3mf",
       size: 1_992_583,
     });
