@@ -1,4 +1,4 @@
-import type { FilamentMaterial } from "@/db/schema";
+import type { Filament, FilamentMaterial } from "@/db/schema";
 
 const weightFormatter = new Intl.NumberFormat("pl-PL", {
   maximumFractionDigits: 2,
@@ -33,6 +33,15 @@ export function formatPrintCount(count: number): string {
   if (category === "one") return `${count} wydruk`;
   if (category === "few") return `${count} wydruki`;
   return `${count} wydruków`;
+}
+
+/** Names a Filament for display, e.g. "Devil Design PLA, White". */
+export function formatFilamentName({
+  manufacturer,
+  name,
+  colorName,
+}: Pick<Filament, "manufacturer" | "name" | "colorName">): string {
+  return `${manufacturer} ${name}, ${colorName}`;
 }
 
 /** The display name of every Material, in the order the Filament form offers them. */

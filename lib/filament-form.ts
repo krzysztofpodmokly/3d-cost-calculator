@@ -3,6 +3,14 @@
 
 export const saveFailedMessage =
   "Nie udało się zapisać filamentu. Spróbuj ponownie.";
+export const archiveFailedMessage =
+  "Nie udało się zarchiwizować filamentu. Spróbuj ponownie.";
+export const restoreFailedMessage =
+  "Nie udało się przywrócić filamentu. Spróbuj ponownie.";
+export const deleteFailedMessage =
+  "Nie udało się usunąć filamentu. Spróbuj ponownie.";
+export const filamentUsedMessage =
+  "Tego filamentu używa już wydruk, więc nie można go usunąć. Możesz go zarchiwizować.";
 export const filamentNotFoundMessage = "Ten filament już nie istnieje.";
 
 export type FilamentFormState = {

@@ -60,7 +60,11 @@ async function FilamentCatalog() {
         <ul className={gridClassName}>
           {active.map((filament) => (
             <li key={filament.id}>
-              <FilamentCard filament={filament} heading="h2" />
+              <FilamentCard
+                filament={filament}
+                heading="h2"
+                focusAfterRemoval={addFilamentId}
+              />
             </li>
           ))}
         </ul>
@@ -76,7 +80,12 @@ async function FilamentCatalog() {
           <ul className={gridClassName}>
             {archived.map((filament) => (
               <li key={filament.id}>
-                <FilamentCard filament={filament} heading="h3" />
+                <FilamentCard
+                  filament={filament}
+                  archived
+                  heading="h3"
+                  focusAfterRemoval={addFilamentId}
+                />
               </li>
             ))}
           </ul>
