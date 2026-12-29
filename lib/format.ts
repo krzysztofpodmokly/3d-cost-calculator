@@ -9,6 +9,18 @@ export function formatWeight(grams: number): string {
   return `${weightFormatter.format(grams)} g`;
 }
 
+const fileSizeFormatter = new Intl.NumberFormat("pl-PL", {
+  maximumFractionDigits: 1,
+});
+
+/** Formats a file size in bytes for display, e.g. 1992583 → "1,9 MB". */
+export function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  const kilobytes = bytes / 1024;
+  if (kilobytes < 1024) return `${fileSizeFormatter.format(kilobytes)} KB`;
+  return `${fileSizeFormatter.format(kilobytes / 1024)} MB`;
+}
+
 /** Formats whole minutes for display, e.g. 310 → "5 godz. 10 min". */
 export function formatDuration(minutes: number): string {
   const hours = Math.floor(minutes / 60);

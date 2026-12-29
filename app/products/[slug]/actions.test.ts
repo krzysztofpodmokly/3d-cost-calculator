@@ -5,9 +5,14 @@ import { buffer } from "node:stream/consumers";
 import { eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { filaments, prints, products, type NewFilament } from "@/db/schema";
-import { openFile } from "@/lib/storage";
+import { openFile, saveFile } from "@/lib/storage";
 import { createTestDb, type TestDb } from "@/test/setup";
-import { createPrint, deletePrint, updatePrint } from "./actions";
+import {
+  createPrint,
+  deletePrint,
+  deleteProjectFile,
+  updatePrint,
+} from "./actions";
 
 let testDb: TestDb;
 let directory: string;
@@ -812,5 +817,76 @@ describe("deletePrint", () => {
     expect(readPrints()).toEqual([other]);
     expect(await readdir(directory)).toEqual([other.imageKey]);
     expect(revalidated.sort()).toEqual(["/products", "/products/[slug]"]);
+  });
+});
+
+describe("deleteProjectFile", () => {
+  /** Adds a Product with a Project File and a Print, and all their files. */
+  async function addProductWithFile() {
+    const product = addProduct();
+    await createPrint(product.id, printForm(addFilament().id));
+    const { key, size } = await saveFile(Buffer.from("model"), "3mf");
+    testDb
+      .update(products)
+      .set({
+        projectFileKey: key,
+        projectFileName: "neon.3mf",
+        projectFileFormat: "3mf",
+        projectFileSize: size,
+      })
+      .run();
+    revalidated.length = 0;
+    return { productId: product.id, key, print: readPrints()[0] };
+  }
+
+  const readProduct = () => testDb.select().from(products).get();
+
+  it("removes only the Project File, then refreshes the page", async () => {
+    const { productId, print } = await addProductWithFile();
+
+    expect(await deleteProjectFile(productId)).toEqual({});
+
+    expect(readProduct()).toMatchObject({
+      name: "Neon",
+      projectFileKey: null,
+      projectFileName: null,
+      projectFileFormat: null,
+      projectFileSize: null,
+    });
+    expect(readPrints()).toEqual([print]);
+    expect(await readdir(directory)).toEqual([print.imageKey]);
+    expect(revalidated).toEqual(["/products/[slug]"]);
+  });
+
+  it("keeps the file when the database write fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { productId, key } = await addProductWithFile();
+    testDb.run(
+      sql`create trigger fail before update on products begin select raise(abort, 'disk full'); end`
+    );
+
+    expect(await deleteProjectFile(productId)).toEqual({
+      error: "Nie udało się usunąć pliku. Spróbuj ponownie.",
+    });
+
+    expect(readProduct()?.projectFileKey).toBe(key);
+    expect(await readdir(directory)).toContain(key);
+  });
+
+  it("counts a file missing from the disk as deleted", async () => {
+    const { productId, key } = await addProductWithFile();
+    await rm(path.join(directory, key));
+
+    expect(await deleteProjectFile(productId)).toEqual({});
+
+    expect(readProduct()?.projectFileKey).toBeNull();
+  });
+
+  it("counts a Project File or Product that is already gone as deleted", async () => {
+    const { productId } = await addProductWithFile();
+    await deleteProjectFile(productId);
+
+    expect(await deleteProjectFile(productId)).toEqual({});
+    expect(await deleteProjectFile(productId + 1)).toEqual({});
   });
 });

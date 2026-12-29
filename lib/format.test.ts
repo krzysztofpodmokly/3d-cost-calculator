@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   formatDate,
   formatDuration,
+  formatFileSize,
   formatMaterial,
   formatPrintCount,
   formatWeight,
@@ -20,6 +21,19 @@ describe("formatWeight", () => {
 
   it("hides floating-point noise from summed weights", () => {
     expect(formatWeight(0.1 + 0.2)).toBe("0,3 g");
+  });
+});
+
+describe("formatFileSize", () => {
+  it.each([
+    [1, "1 B"],
+    [1023, "1023 B"],
+    [1024, "1 KB"],
+    [1536, "1,5 KB"],
+    [1_992_583, "1,9 MB"],
+    [104_857_600, "100 MB"],
+  ])("formats %d bytes as %j", (bytes, expected) => {
+    expect(formatFileSize(bytes)).toBe(expected);
   });
 });
 

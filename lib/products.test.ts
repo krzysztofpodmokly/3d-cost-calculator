@@ -124,10 +124,29 @@ describe("getProduct", () => {
       name: "cafe",
       description: null,
       imageKey: "cafe.png",
+      projectFile: null,
       prints: [],
       cost: 0,
       filamentUsed: 0,
       duration: 0,
+    });
+  });
+
+  it("returns the name and size of the Project File", async () => {
+    insertProduct("cafe", new Date("2026-01-01"));
+    testDb
+      .update(products)
+      .set({
+        projectFileKey: "key.3mf",
+        projectFileName: "Neon Róża.3mf",
+        projectFileFormat: "3mf",
+        projectFileSize: 1_992_583,
+      })
+      .run();
+
+    expect((await getProduct("cafe"))?.projectFile).toEqual({
+      name: "Neon Róża.3mf",
+      size: 1_992_583,
     });
   });
 

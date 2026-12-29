@@ -7,7 +7,6 @@ import { z } from "zod";
 import { getDb, type Transaction } from "@/db";
 import { prints, products, type NewProduct } from "@/db/schema";
 import {
-  deleteUnusedFiles,
   imageSchema,
   replacementImageSchema,
   withStoredImage,
@@ -19,6 +18,7 @@ import {
   type ProductFormState,
 } from "@/lib/product-form";
 import { slugify, uniqueSlug } from "@/lib/slug";
+import { deleteUnusedFiles } from "@/lib/storage";
 
 const nameRequired = "Podaj nazwę produktu.";
 const imageRequired = "Dodaj zdjęcie produktu.";

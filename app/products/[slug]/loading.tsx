@@ -15,6 +15,7 @@ export default function Loading() {
           <Skeleton className="h-6 w-full" />
         </div>
         <Skeleton className="h-44 rounded-xl" />
+        <Skeleton className="h-36 rounded-xl" />
       </div>
       <div className="flex flex-col gap-4 lg:col-span-2">
         <div className="flex items-center justify-between gap-4">
