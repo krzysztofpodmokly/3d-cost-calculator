@@ -73,6 +73,7 @@ export function ProjectFileSection({
     uploadRef.current = upload;
     setError(undefined);
     setAnnouncement("");
+    let everythingSent = false;
     try {
       const problem = await findProblem(chosen);
       if (problem) {
@@ -83,7 +84,8 @@ export function ProjectFileSection({
       const failure = await sendFile(productId, chosen, {
         signal: upload.signal,
         onProgress: (sent) => {
-          if (sent === 1) keepFocus();
+          everythingSent = sent === 1;
+          if (everythingSent) keepFocus();
           setProgress(sent);
         },
       });
@@ -91,11 +93,17 @@ export function ProjectFileSection({
         setError(failure);
       } else {
         setAnnouncement("Plik został zapisany.");
+        // Otherwise the preview would open by itself for a later file.
+        if (!projectFileFormatOf(chosen.name)?.importLoader) {
+          setPreviewOpen(false);
+        }
         startRefresh(() => router.refresh());
       }
     } catch {
       if (upload.signal.aborted) setAnnouncement("Wysyłanie anulowano.");
       else setError(projectFileUploadFailedMessage);
+      // The new file may be saved already, so the preview may show an old one.
+      if (everythingSent) setPreviewOpen(false);
     } finally {
       keepFocus();
       setProgress(undefined);

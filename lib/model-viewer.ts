@@ -125,10 +125,7 @@ export class ModelViewer {
       if (!Number.isFinite(width + depth + height)) {
         throw new Error("The model has invalid coordinates");
       }
-      part.traverse((object) => {
-        if (!(object instanceof Mesh)) return;
-        object.material = this.#partMaterial;
-      });
+      setMaterial(part, this.#partMaterial);
       this.#parts.push(part);
       this.#bounds.union(box);
       sizes.push({ width, depth, height });
@@ -143,11 +140,10 @@ export class ModelViewer {
   /** Highlights one part, or none. */
   select(index: number | undefined) {
     this.#parts.forEach((part, partIndex) => {
-      const material =
-        partIndex === index ? this.#selectedMaterial : this.#partMaterial;
-      part.traverse((object) => {
-        if (object instanceof Mesh) object.material = material;
-      });
+      setMaterial(
+        part,
+        partIndex === index ? this.#selectedMaterial : this.#partMaterial
+      );
     });
     this.#render();
   }
@@ -273,6 +269,12 @@ export class ModelViewer {
   #render() {
     this.#renderer.render(this.#scene, this.#camera);
   }
+}
+
+function setMaterial(part: Object3D, material: MeshStandardMaterial) {
+  part.traverse((object) => {
+    if (object instanceof Mesh) object.material = material;
+  });
 }
 
 function createMaterial(color: Color) {
