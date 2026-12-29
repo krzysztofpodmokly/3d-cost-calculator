@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState, type ChangeEvent } from "react";
 import Image from "next/image";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Field,
   FieldDescription,
@@ -20,14 +21,20 @@ const acceptedImages = imageFormats.map(({ mimeType }) => mimeType).join(",");
 /** The `image` file input of a form, with a preview of the image. */
 export function ImageField({
   currentKey,
+  optional = false,
   errors,
 }: {
   /** The saved image when editing; it is kept unless another is chosen. */
   currentKey?: string;
+  /** Allows no image, and removing the saved one with a `removeImage` checkbox. */
+  optional?: boolean;
   /** Errors of the last save; pass a new array for each save. */
   errors?: string[];
 }) {
   const id = useId();
+  const removeImageId = useId();
+  const [fileChosen, setFileChosen] = useState(false);
+  const [removeImage, setRemoveImage] = useState(false);
   // Undefined until an image is chosen, null when the chosen one has no preview.
   const [chosenUrl, setChosenUrl] = useState<string | null>();
   // The errors that no longer apply, as another file was chosen.
@@ -42,29 +49,39 @@ export function ImageField({
 
   function handleChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
+    setFileChosen(Boolean(file));
     setChosenUrl(file && URL.createObjectURL(file));
-    if (file) setStaleErrors(errors);
+    // Without a file, only an optional image is valid.
+    if (file || optional) setStaleErrors(errors);
   }
 
-  const currentUrl = currentKey && `/images/${currentKey}`;
+  // A new image replaces the saved one anyway.
+  const removable = Boolean(optional && currentKey && !fileChosen);
+  const removing = removable && removeImage;
+  const currentUrl =
+    currentKey && !removing ? `/images/${currentKey}` : undefined;
   const previewUrl = chosenUrl === undefined ? currentUrl : chosenUrl;
 
   return (
     <Field data-invalid={invalid}>
-      <FieldLabel htmlFor={id}>Zdjęcie</FieldLabel>
+      <FieldLabel htmlFor={id}>
+        {optional ? "Zdjęcie (opcjonalnie)" : "Zdjęcie"}
+      </FieldLabel>
       <Input
         id={id}
         name="image"
         type="file"
         accept={acceptedImages}
-        required={!currentKey}
+        required={!currentKey && !optional}
         aria-invalid={invalid}
         aria-describedby={invalid ? `${id}-hint ${id}-error` : `${id}-hint`}
         onChange={handleChange}
       />
       <FieldDescription id={`${id}-hint`}>
         JPG, PNG lub WebP, najwyżej 10 MB.
-        {currentKey && " Bez nowego pliku zostanie obecne zdjęcie."}
+        {currentKey &&
+          !removing &&
+          " Bez nowego pliku zostanie obecne zdjęcie."}
       </FieldDescription>
       <FieldError id={`${id}-error`}>{currentErrors}</FieldError>
       {previewUrl && (
@@ -78,6 +95,17 @@ export function ImageField({
             onError={() => setChosenUrl(null)}
           />
         </div>
+      )}
+      {removable && (
+        <Field orientation="horizontal">
+          <Checkbox
+            id={removeImageId}
+            name="removeImage"
+            checked={removeImage}
+            onCheckedChange={setRemoveImage}
+          />
+          <FieldLabel htmlFor={removeImageId}>Usuń obecne zdjęcie</FieldLabel>
+        </Field>
       )}
     </Field>
   );

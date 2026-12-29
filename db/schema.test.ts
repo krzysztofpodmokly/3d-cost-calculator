@@ -2,9 +2,11 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createTestDb, type TestDb } from "@/test/setup";
 import {
+  components,
   filaments,
   prints,
   products,
+  type NewComponent,
   type NewFilament,
   type NewPrint,
   type NewProduct,
@@ -227,4 +229,54 @@ describe("prints", () => {
       .get();
     expect(stored).toMatchObject({ price: 8900, priceBasis: 1000, cost: 374 });
   });
+});
+
+describe("components", () => {
+  function insertComponent(values: Partial<NewComponent> = {}) {
+    return db
+      .insert(components)
+      .values({
+        name: "COB 12 V",
+        category: "led_strip",
+        unit: "m",
+        unitPrice: 2490,
+        ...values,
+      })
+      .returning()
+      .get();
+  }
+
+  it("needs only a name, category, unit, and unit price", () => {
+    const row = insertComponent();
+    expect(row).toMatchObject({
+      supplier: null,
+      url: null,
+      imageKey: null,
+      notes: null,
+      archivedAt: null,
+    });
+    expect(row.createdAt).toBeInstanceOf(Date);
+    expect(row.priceUpdatedAt).toBeInstanceOf(Date);
+  });
+
+  it("can be free", () => {
+    expect(insertComponent({ unitPrice: 0 }).unitPrice).toBe(0);
+  });
+
+  it.each([
+    ["an unknown category", { category: "tool" as NewComponent["category"] }],
+    ["an unknown unit", { unit: "mm" as NewComponent["unit"] }],
+    ["a negative unit price", { unitPrice: -1 }],
+  ])("rejects %s", (_label, values) => {
+    expect(() => insertComponent(values)).toThrow(/CHECK constraint failed/);
+  });
+
+  it.each(["name", "category", "unit", "unitPrice"])(
+    "requires the %s",
+    (column) => {
+      expect(() => insertComponent({ [column]: null })).toThrow(
+        /NOT NULL constraint failed/
+      );
+    }
+  );
 });

@@ -1,4 +1,10 @@
-import type { Filament, FilamentMaterial } from "@/db/schema";
+import type {
+  ComponentCategory,
+  ComponentUnit,
+  Filament,
+  FilamentMaterial,
+} from "@/db/schema";
+import { formatPrice } from "@/lib/pricing";
 
 const weightFormatter = new Intl.NumberFormat("pl-PL", {
   maximumFractionDigits: 2,
@@ -78,4 +84,30 @@ export const materialNames: Record<FilamentMaterial, string> = {
 /** Names a Material for display. */
 export function formatMaterial(material: FilamentMaterial): string {
   return materialNames[material];
+}
+
+/** The display name of every Component category, in the order of the fixed list. */
+export const componentCategoryNames: Record<ComponentCategory, string> = {
+  led_strip: "Taśma LED",
+  power_supply: "Zasilacz",
+  controller: "Sterownik",
+  cable: "Przewód",
+  connector: "Złącze",
+  mounting: "Element montażowy",
+  other: "Inne",
+};
+
+/** The display name of every Component unit, in the order of the fixed list. */
+export const componentUnitNames: Record<ComponentUnit, string> = {
+  pcs: "szt.",
+  m: "m",
+  cm: "cm",
+  g: "g",
+  kg: "kg",
+  ml: "ml",
+};
+
+/** Formats the price of one unit for display, e.g. 2490 per "m" → "24,90 zł/m". */
+export function formatUnitPrice(price: number, unit: ComponentUnit): string {
+  return `${formatPrice(price)}/${componentUnitNames[unit]}`;
 }

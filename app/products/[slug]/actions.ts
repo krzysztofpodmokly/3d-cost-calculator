@@ -13,13 +13,13 @@ import {
 } from "@/db/schema";
 import {
   imageSchema,
-  replacementImageSchema,
+  optionalImageSchema,
   withStoredImage,
 } from "@/lib/image-upload";
 import {
   calculatePrintCost,
-  invalidFilamentPriceMessage,
-  parseFilamentPrice,
+  invalidPriceMessage,
+  parseEnteredPrice,
   pricePerKilogram,
   type FilamentPrice,
 } from "@/lib/pricing";
@@ -50,7 +50,7 @@ const printSchema = z.object({
     .regex(/^\d+$/, filamentRequired)
     .transform(Number),
   // Undefined without a Price Override, null when malformed.
-  pricePerKg: z.number(invalidFilamentPriceMessage).optional(),
+  pricePerKg: z.number(invalidPriceMessage).optional(),
   quantity: z.number("Podaj liczbę całkowitą od 1 do 999 999."),
   filamentUsed: z.number(invalidWeightMessage),
   duration: z.number(
@@ -69,7 +69,7 @@ const printSchema = z.object({
 });
 
 const editedPrintSchema = printSchema.extend({
-  image: replacementImageSchema(imageRequired),
+  image: optionalImageSchema(imageRequired),
 });
 
 /** What the form enters for a Print; `pricePerKg` is its Price Override. */
@@ -214,7 +214,7 @@ function readForm(formData: FormData) {
     image: formData.get("image"),
     filamentId: formData.get("filamentId"),
     pricePerKg: formData.has("priceOverride")
-      ? parseFilamentPrice(text("pricePerKg"))
+      ? parseEnteredPrice(text("pricePerKg"))
       : undefined,
     quantity: parseQuantity(text("quantity")),
     filamentUsed: parseWeight(text("filamentUsed")),

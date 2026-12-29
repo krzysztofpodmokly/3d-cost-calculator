@@ -6,6 +6,7 @@ import {
   formatLength,
   formatMaterial,
   formatPrintCount,
+  formatUnitPrice,
   formatWeight,
 } from "./format";
 
@@ -84,5 +85,14 @@ describe("formatMaterial", () => {
   it("translates Other and keeps plastic names", () => {
     expect(formatMaterial("Other")).toBe("Inny");
     expect(formatMaterial("PETG")).toBe("PETG");
+  });
+});
+
+describe("formatUnitPrice", () => {
+  it.each([
+    [2490, "m", "24,90 zł/m"],
+    [219, "pcs", "2,19 zł/szt."],
+  ] as const)("formats %d grosze per %s as %j", (price, unit, expected) => {
+    expect(formatUnitPrice(price, unit)).toBe(expected);
   });
 });

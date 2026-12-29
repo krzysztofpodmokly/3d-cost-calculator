@@ -3,16 +3,10 @@
 import { useState } from "react";
 import { ColorSwatch } from "@/components/color-swatch";
 import { DialogForm, FormField } from "@/components/form-dialog";
+import { ListSelect } from "@/components/list-select";
 import { LiveValue, LiveValues } from "@/components/live-values";
 import { FieldDescription } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import type { Filament } from "@/db/schema";
 import {
   parseColorHex,
@@ -22,7 +16,7 @@ import {
 import { materialNames } from "@/lib/format";
 import {
   formatPricePerKilogram,
-  parseFilamentPrice,
+  parseEnteredPrice,
   toPriceInput,
 } from "@/lib/pricing";
 import { parseWeight, toWeightInput } from "@/lib/weight";
@@ -57,7 +51,7 @@ export function FilamentForm({
   );
 
   const weight = parseWeight(spoolWeight);
-  const price = parseFilamentPrice(spoolPrice);
+  const price = parseEnteredPrice(spoolPrice);
 
   return (
     <DialogForm action={action} failedMessage={saveFailedMessage}>
@@ -87,26 +81,13 @@ export function FilamentForm({
           </FormField>
           <FormField label="Materiał" errors={errors.material}>
             {(inputProps) => (
-              <Select
+              <ListSelect
+                inputProps={inputProps}
                 name="material"
                 items={materialNames}
-                defaultValue={filament?.material ?? null}
-                required
-              >
-                <SelectTrigger
-                  {...inputProps}
-                  className="w-full text-base md:text-sm"
-                >
-                  <SelectValue placeholder="Wybierz materiał" />
-                </SelectTrigger>
-                <SelectContent alignItemWithTrigger={false}>
-                  {Object.entries(materialNames).map(([material, name]) => (
-                    <SelectItem key={material} value={material}>
-                      {name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                defaultValue={filament?.material}
+                placeholder="Wybierz materiał"
+              />
             )}
           </FormField>
           <FormField label="Nazwa koloru" errors={errors.colorName}>

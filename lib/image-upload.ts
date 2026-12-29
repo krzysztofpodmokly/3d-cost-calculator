@@ -33,10 +33,11 @@ export function imageSchema(requiredMessage: string) {
 }
 
 /**
- * Like `imageSchema`, but gives undefined when no file was chosen, to keep the
- * current image. A form without the image field is still an error.
+ * Like `imageSchema`, but gives undefined when no file was chosen. A form
+ * without the image field is still an error, as the client leaves out an image
+ * that is too large to send.
  */
-export function replacementImageSchema(requiredMessage: string) {
+export function optionalImageSchema(requiredMessage: string) {
   return z.preprocess(
     // Browsers send an empty file when none was chosen.
     (file) => (file instanceof File && file.size === 0 ? undefined : file),

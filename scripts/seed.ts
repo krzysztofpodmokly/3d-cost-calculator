@@ -11,7 +11,7 @@ import { calculatePrintCost } from "../lib/pricing";
 import { slugify } from "../lib/slug";
 import { deleteFile, saveFile } from "../lib/storage";
 
-const { filaments, prints, products } = schema;
+const { components, filaments, prints, products } = schema;
 
 const sqlite = new Database(process.env.DATABASE_URL ?? "data.db");
 sqlite.pragma("journal_mode = WAL");
@@ -24,6 +24,7 @@ migrate(db, {
 });
 
 const hasData =
+  db.select({ id: components.id }).from(components).limit(1).get() ??
   db.select({ id: filaments.id }).from(filaments).limit(1).get() ??
   db.select({ id: products.id }).from(products).limit(1).get() ??
   db.select({ id: prints.id }).from(prints).limit(1).get();
@@ -53,8 +54,9 @@ async function seed() {
       base: await saveImage("base.png"),
       diffuser: await saveImage("diffuser.png"),
       clip: await saveImage("clip.png"),
+      ledStrip: await saveImage("led-strip.png"),
     });
-    console.log("Seeded sample filaments, a product, and prints.");
+    console.log("Seeded sample filaments, components, a product, and prints.");
   } catch (error) {
     await Promise.all(savedKeys.map(deleteFile));
     throw error;
@@ -66,7 +68,10 @@ async function seed() {
 void seed();
 
 function insertSampleData(
-  imageKeys: Record<"product" | "base" | "diffuser" | "clip", string>
+  imageKeys: Record<
+    "product" | "base" | "diffuser" | "clip" | "ledStrip",
+    string
+  >
 ) {
   db.transaction((tx) => {
     const [whitePla, blackPetg, transparentPetg] = tx
@@ -101,6 +106,32 @@ function insertSampleData(
       ])
       .returning()
       .all();
+
+    tx.insert(components)
+      .values([
+        {
+          name: "COB LED strip 12 V, warm white",
+          category: "led_strip",
+          unit: "m",
+          unitPrice: 2490,
+          supplier: "Botland",
+          imageKey: imageKeys.ledStrip,
+          notes: "Can be cut every 2.5 cm.",
+        },
+        {
+          name: "Power supply 12 V 60 W",
+          category: "power_supply",
+          unit: "pcs",
+          unitPrice: 5900,
+        },
+        {
+          name: "WAGO 221-412",
+          category: "connector",
+          unit: "pcs",
+          unitPrice: 219,
+        },
+      ])
+      .run();
 
     const [cafeSign] = tx
       .insert(products)

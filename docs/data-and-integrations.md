@@ -4,7 +4,7 @@
 
 SQLite through `better-sqlite3` and Drizzle ORM.
 
-- **Schema**: `db/schema.ts` is the single source of truth. Implemented tables: `filaments`, `products`, `prints`.
+- **Schema**: `db/schema.ts` is the single source of truth. Implemented tables: `filaments`, `components`, `products`, `prints`.
 - **Connection**: `getDb()` from `db/index.ts`. The module imports `server-only`, so call it from Server Components, Server Actions, and route handlers. Standalone Node scripts open their own connection, as `scripts/seed.ts` does.
 - **Database file**: `DATABASE_URL`, defaulting to `data.db` (git-ignored).
 - **Migrations and seed data**: follow [database-migrations.md](database-migrations.md).
@@ -19,7 +19,7 @@ SQLite through `better-sqlite3` and Drizzle ORM.
 - Integer autoincrement primary keys. Products also carry a unique `slug` for URLs.
 - Back domain rules with constraints: `CHECK` for value ranges, foreign keys with a deliberate `onDelete`, indexes on foreign keys.
 - Use a transaction when a multi-step write must stay consistent.
-- Add tables when a task needs them. Components and component usage are planned and not yet in the schema.
+- Add tables when a task needs them. Component Usages are planned and not yet in the schema.
 
 ## Validation
 
@@ -49,7 +49,7 @@ Images and Project Files live on disk; the database keeps only their storage key
 - Save the file first, then write the row; delete the file when that write fails (`withStoredFile`). When replacing or deleting, change the row first, then delete the old file.
 - Server Actions accept 11 MB (`next.config.ts`), enough for one image of up to 10 MB. Project Files (up to 100 MB) go through the Route Handler `/project-files/[productId]`, which streams uploads to disk and serves downloads.
 - `lib/image-formats.ts` lists the accepted image formats, detects them from file content, and sets the size limit. `/images/[key]` serves stored images and nothing else.
-- `lib/image-upload.ts` validates and stores images in Server Actions; `components/image-field.tsx` is the matching form field. Reuse both for every image.
+- `lib/image-upload.ts` validates and stores images in Server Actions; `components/image-field.tsx` is the matching form field. Reuse both for every image. Where the image is optional, use `optionalImageSchema` and the field's `optional` prop.
 - Validate file types by content and sizes on the server, handle upload errors, and show useful thumbnails.
 
 ### Project File formats

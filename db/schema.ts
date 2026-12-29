@@ -28,6 +28,27 @@ export const filamentMaterials = [
 
 export type FilamentMaterial = (typeof filamentMaterials)[number];
 
+/** In the order in which the Catalog lists them. */
+export const componentCategories = [
+  "led_strip",
+  "power_supply",
+  "controller",
+  "cable",
+  "connector",
+  "mounting",
+  "other",
+] as const;
+
+export type ComponentCategory = (typeof componentCategories)[number];
+
+export const componentUnits = ["pcs", "m", "cm", "g", "kg", "ml"] as const;
+
+export type ComponentUnit = (typeof componentUnits)[number];
+
+/** A fixed list as SQL literals, for a CHECK constraint. */
+const sqlList = (values: readonly string[]) =>
+  sql.raw(values.map((value) => `'${value}'`).join(", "));
+
 const timestamps = {
   createdAt: integer("created_at", { mode: "timestamp_ms" })
     .notNull()
@@ -63,12 +84,43 @@ export const filaments = sqliteTable(
   (table) => [
     check(
       "filaments_material_check",
-      sql`${table.material} in (${sql.raw(
-        filamentMaterials.map((material) => `'${material}'`).join(", ")
-      )})`
+      sql`${table.material} in (${sqlList(filamentMaterials)})`
     ),
     check("filaments_spool_weight_check", sql`${table.spoolWeight} > 0`),
     check("filaments_spool_price_check", sql`${table.spoolPrice} >= 0`),
+  ]
+);
+
+export const components = sqliteTable(
+  "components",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    name: text("name").notNull(),
+    category: text("category", { enum: componentCategories }).notNull(),
+    unit: text("unit", { enum: componentUnits }).notNull(),
+    /** Current catalog price of one `unit`, in grosze. */
+    unitPrice: integer("unit_price").notNull(),
+    priceUpdatedAt: integer("price_updated_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+    supplier: text("supplier"),
+    url: text("url"),
+    imageKey: text("image_key"),
+    notes: text("notes"),
+    /** Archived components are hidden from selection but kept for history. */
+    archivedAt: integer("archived_at", { mode: "timestamp_ms" }),
+    ...timestamps,
+  },
+  (table) => [
+    check(
+      "components_category_check",
+      sql`${table.category} in (${sqlList(componentCategories)})`
+    ),
+    check(
+      "components_unit_check",
+      sql`${table.unit} in (${sqlList(componentUnits)})`
+    ),
+    check("components_unit_price_check", sql`${table.unitPrice} >= 0`),
   ]
 );
 
@@ -150,6 +202,8 @@ export const prints = sqliteTable(
 
 export type Filament = typeof filaments.$inferSelect;
 export type NewFilament = typeof filaments.$inferInsert;
+export type Component = typeof components.$inferSelect;
+export type NewComponent = typeof components.$inferInsert;
 export type Product = typeof products.$inferSelect;
 export type NewProduct = typeof products.$inferInsert;
 export type Print = typeof prints.$inferSelect;

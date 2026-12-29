@@ -36,12 +36,19 @@ A catalog entry for a filament variant: manufacturer, name, material (`PLA`, `PE
 - The price-update date is set when a Filament is added and when its spool price or spool weight changes, and at no other time.
 - Archive a Filament (`archived_at`) to hide it from selection while keeping its history. Hard delete is allowed only for a Filament no Print uses; the foreign key enforces this.
 
-### Component and component usage
+### Component
 
-Planned, not yet in the schema. A Component is a non-printed item: LED strip, cable, power supply, Gledopto controller, ESP32 board, connector, WAGO connector, screw, glue, heat shrink, switch.
+A catalog entry for a non-printed item: LED strip, cable, power supply, Gledopto controller, ESP32 board, connector, WAGO connector, screw, glue, heat shrink, switch.
 
-- Catalog attributes: name, category, unit, current unit price, supplier, URL, image, notes. Units include `pcs`, `m`, `cm`, `g`, `kg`, `ml`, plus others when needed.
-- Keep the reusable catalog entry separate from the usage record assigned to a Product. The usage record has its own quantity and unit-price snapshot.
+- Fields: name, category, unit, unit price, last price-update date, optional supplier, URL, image, and notes.
+- Categories and units are fixed lists in `db/schema.ts`, backed by constraints. The Catalog lists Components in the order of the categories there, then by name.
+- The unit price is the Catalog Price of one unit in whole grosze; the user converts pack prices.
+- The price-update date is set when a Component is added and when its unit price or unit changes, and at no other time.
+- `archived_at` is reserved for archiving, which is planned; nothing sets it yet.
+
+### Component Usage
+
+Planned, not yet in the schema. The record of a Component used in a Product, kept separate from the reusable catalog entry, with its own quantity and unit-price snapshot.
 
 ## Cost calculations
 

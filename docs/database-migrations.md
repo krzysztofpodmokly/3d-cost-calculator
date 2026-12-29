@@ -22,7 +22,7 @@ For a seed-only or query-only change, do step 5 only.
 
 ## Seed data
 
-`pnpm db:seed` runs `scripts/seed.ts`: it applies pending migrations, then inserts sample data into an empty database. When any Filament, Product, or Print exists, it skips the insert, so real records are never overwritten.
+`pnpm db:seed` runs `scripts/seed.ts`: it applies pending migrations, then inserts sample data into an empty database. When any Filament, Component, Product, or Print exists, it skips the insert, so real records are never overwritten.
 
 ### Changing the seed
 

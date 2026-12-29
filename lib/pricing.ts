@@ -17,20 +17,20 @@ export function parsePrice(input: string): number | null {
   return zloty * 100 + grosze;
 }
 
-/** The highest accepted price of a Spool or a kilogram of filament, in grosze. */
-const maxFilamentPrice = 999_999;
+/** The highest accepted price of a Spool, a kilogram, or a Component's unit, in grosze. */
+const maxEnteredPrice = 999_999;
 
-/** Says which prices `parseFilamentPrice` accepts. */
-export const invalidFilamentPriceMessage =
+/** Says which prices `parseEnteredPrice` accepts. */
+export const invalidPriceMessage =
   "Podaj cenę od 0 do 9 999,99 zł, najwyżej 2 miejsca po przecinku.";
 
 /**
- * Parses the price of a Spool or a kilogram of filament into grosze. Returns
- * null for malformed or too high ones.
+ * Parses a Catalog Price or Price Override into grosze. Returns null for
+ * malformed or too high ones.
  */
-export function parseFilamentPrice(input: string): number | null {
+export function parseEnteredPrice(input: string): number | null {
   const price = parsePrice(input);
-  return price !== null && price <= maxFilamentPrice ? price : null;
+  return price !== null && price <= maxEnteredPrice ? price : null;
 }
 
 /** What filament costs: `price` grosze for `priceBasis` grams. */

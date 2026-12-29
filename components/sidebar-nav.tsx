@@ -3,7 +3,12 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { PackageIcon, SpoolIcon, type LucideIcon } from "lucide-react";
+import {
+  CableIcon,
+  PackageIcon,
+  SpoolIcon,
+  type LucideIcon,
+} from "lucide-react";
 import {
   SidebarMenu,
   SidebarMenuButton,
@@ -16,6 +21,7 @@ type NavItem = { href: string; label: string; icon: LucideIcon };
 const navItems: NavItem[] = [
   { href: "/products", label: "Produkty", icon: PackageIcon },
   { href: "/filaments", label: "Filamenty", icon: SpoolIcon },
+  { href: "/components", label: "Komponenty", icon: CableIcon },
 ];
 
 export function SidebarNav() {

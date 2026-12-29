@@ -26,7 +26,7 @@ import {
   calculatePrintCost,
   formatPrice,
   formatPricePerKilogram,
-  parseFilamentPrice,
+  parseEnteredPrice,
   pricePerKilogram,
   toPriceInput,
   type FilamentPrice,
@@ -78,7 +78,7 @@ export function PrintForm({
 
   const choices = print ? withOwnFilament(filaments, print) : filaments;
   const filament = choices.find(({ id }) => String(id) === filamentId);
-  const enteredPrice = parseFilamentPrice(pricePerKg);
+  const enteredPrice = parseEnteredPrice(pricePerKg);
   const catalogPrice = filament && {
     price: filament.spoolPrice,
     priceBasis: filament.spoolWeight,

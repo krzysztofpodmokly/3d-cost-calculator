@@ -1,9 +1,9 @@
-import { ExternalLinkIcon } from "lucide-react";
 import { ArchiveFilamentButton } from "@/components/archive-filament-button";
 import { CardRow } from "@/components/card-row";
 import { ColorSwatch } from "@/components/color-swatch";
 import { DeleteFilamentDialog } from "@/components/delete-filament-dialog";
 import { EditFilamentDialog } from "@/components/filament-dialog";
+import { StoreLink } from "@/components/store-link";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { CatalogFilament } from "@/lib/filaments";
 import {
@@ -78,16 +78,11 @@ export function FilamentCard({
           />
         )}
         {filament.url && (
-          <a
-            href={filament.url}
-            target="_blank"
-            rel="noreferrer"
-            aria-label={`Strona sklepu: ${fullName} (otwiera się w nowej karcie)`}
-            className="ml-auto inline-flex items-center gap-1.5 rounded-sm text-sm underline underline-offset-4 outline-none hover:text-muted-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-          >
-            Strona sklepu
-            <ExternalLinkIcon aria-hidden className="size-3.5" />
-          </a>
+          <StoreLink
+            url={filament.url}
+            itemName={fullName}
+            className="ml-auto"
+          />
         )}
       </div>
     </article>

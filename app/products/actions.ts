@@ -8,7 +8,7 @@ import { getDb, type Transaction } from "@/db";
 import { prints, products, type NewProduct } from "@/db/schema";
 import {
   imageSchema,
-  replacementImageSchema,
+  optionalImageSchema,
   withStoredImage,
 } from "@/lib/image-upload";
 import {
@@ -33,7 +33,7 @@ const productSchema = z.object({
 });
 
 const editedProductSchema = productSchema.extend({
-  image: replacementImageSchema(imageRequired),
+  image: optionalImageSchema(imageRequired),
 });
 
 class ProductNotFoundError extends Error {}

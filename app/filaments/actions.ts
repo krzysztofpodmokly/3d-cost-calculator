@@ -15,13 +15,13 @@ import {
   saveFailedMessage,
   type FilamentFormState,
 } from "@/lib/filament-form";
-import { invalidFilamentPriceMessage, parseFilamentPrice } from "@/lib/pricing";
+import { invalidPriceMessage, parseEnteredPrice } from "@/lib/pricing";
+import { optionalWebAddressSchema } from "@/lib/web-address";
 import { invalidWeightMessage, parseWeight } from "@/lib/weight";
 
 const manufacturerRequired = "Podaj producenta.";
 const nameRequired = "Podaj nazwę filamentu.";
 const colorNameRequired = "Podaj nazwę koloru.";
-const invalidUrl = "Podaj pełny adres zaczynający się od http:// lub https://.";
 
 const filamentSchema = z.object({
   manufacturer: z
@@ -37,12 +37,8 @@ const filamentSchema = z.object({
     .optional()
     .transform((colorHex) => colorHex ?? null),
   spoolWeight: z.number(invalidWeightMessage),
-  spoolPrice: z.number(invalidFilamentPriceMessage),
-  url: z
-    .string(invalidUrl)
-    .trim()
-    .refine((url) => !url || isWebAddress(url), invalidUrl)
-    .transform((url) => url || null),
+  spoolPrice: z.number(invalidPriceMessage),
+  url: optionalWebAddressSchema,
 });
 
 class FilamentNotFoundError extends Error {}
@@ -161,7 +157,7 @@ function readForm(formData: FormData) {
       ? parseColorHex(text("colorHex"))
       : undefined,
     spoolWeight: parseWeight(text("spoolWeight")),
-    spoolPrice: parseFilamentPrice(text("spoolPrice")),
+    spoolPrice: parseEnteredPrice(text("spoolPrice")),
     url: text("url"),
   };
 }
@@ -205,9 +201,4 @@ function deleteFilamentRow(id: number): void {
 
     tx.delete(filaments).where(eq(filaments.id, id)).run();
   });
-}
-
-/** The prefix is checked too, as `URL` also accepts "https:example.com". */
-function isWebAddress(url: string): boolean {
-  return /^https?:\/\//i.test(url) && URL.canParse(url);
 }

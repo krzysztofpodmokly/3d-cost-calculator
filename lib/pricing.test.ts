@@ -3,7 +3,7 @@ import {
   calculatePrintCost,
   formatPrice,
   formatPricePerKilogram,
-  parseFilamentPrice,
+  parseEnteredPrice,
   parsePrice,
   pricePerGram,
   sumCosts,
@@ -124,17 +124,17 @@ describe("calculatePrintCost", () => {
   });
 });
 
-describe("parseFilamentPrice", () => {
+describe("parseEnteredPrice", () => {
   it.each([
     ["0", 0],
     ["89,5", 8950],
     ["9 999.99", 999999],
   ])("parses %j as %d grosze", (input, expected) => {
-    expect(parseFilamentPrice(input)).toBe(expected);
+    expect(parseEnteredPrice(input)).toBe(expected);
   });
 
   it.each(["", "-1", "abc", "89,999", "10000"])("rejects %j", (input) => {
-    expect(parseFilamentPrice(input)).toBeNull();
+    expect(parseEnteredPrice(input)).toBeNull();
   });
 });
 

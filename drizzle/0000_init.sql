@@ -1,3 +1,22 @@
+CREATE TABLE `components` (
+	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	`name` text NOT NULL,
+	`category` text NOT NULL,
+	`unit` text NOT NULL,
+	`unit_price` integer NOT NULL,
+	`price_updated_at` integer NOT NULL,
+	`supplier` text,
+	`url` text,
+	`image_key` text,
+	`notes` text,
+	`archived_at` integer,
+	`created_at` integer NOT NULL,
+	`updated_at` integer NOT NULL,
+	CONSTRAINT "components_category_check" CHECK("components"."category" in ('led_strip', 'power_supply', 'controller', 'cable', 'connector', 'mounting', 'other')),
+	CONSTRAINT "components_unit_check" CHECK("components"."unit" in ('pcs', 'm', 'cm', 'g', 'kg', 'ml')),
+	CONSTRAINT "components_unit_price_check" CHECK("components"."unit_price" >= 0)
+);
+--> statement-breakpoint
 CREATE TABLE `filaments` (
 	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
 	`manufacturer` text NOT NULL,
