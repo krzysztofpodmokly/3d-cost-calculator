@@ -25,7 +25,8 @@ export type SelectableFilament = Pick<
   | "spoolPrice"
 >;
 
-const selectableColumns = {
+/** The columns of a `SelectableFilament`. */
+export const selectableColumns = {
   id: filaments.id,
   manufacturer: filaments.manufacturer,
   name: filaments.name,

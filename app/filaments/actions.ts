@@ -8,10 +8,10 @@ import { filamentMaterials, filaments } from "@/db/schema";
 import {
   filamentNotFoundMessage,
   parseColorHex,
-  parseSpoolPrice,
   saveFailedMessage,
   type FilamentFormState,
 } from "@/lib/filament-form";
+import { invalidFilamentPriceMessage, parseFilamentPrice } from "@/lib/pricing";
 import { invalidWeightMessage, parseWeight } from "@/lib/weight";
 
 const manufacturerRequired = "Podaj producenta.";
@@ -33,9 +33,7 @@ const filamentSchema = z.object({
     .optional()
     .transform((colorHex) => colorHex ?? null),
   spoolWeight: z.number(invalidWeightMessage),
-  spoolPrice: z.number(
-    "Podaj cenę od 0 do 9 999,99 zł, najwyżej 2 miejsca po przecinku."
-  ),
+  spoolPrice: z.number(invalidFilamentPriceMessage),
   url: z
     .string(invalidUrl)
     .trim()
@@ -107,7 +105,7 @@ function readForm(formData: FormData) {
       ? parseColorHex(text("colorHex"))
       : undefined,
     spoolWeight: parseWeight(text("spoolWeight")),
-    spoolPrice: parseSpoolPrice(text("spoolPrice")),
+    spoolPrice: parseFilamentPrice(text("spoolPrice")),
     url: text("url"),
   };
 }

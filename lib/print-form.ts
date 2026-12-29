@@ -5,6 +5,8 @@ export const saveFailedMessage =
   "Nie udało się zapisać wydruku. Spróbuj ponownie.";
 export const deleteFailedMessage =
   "Nie udało się usunąć wydruku. Spróbuj ponownie.";
+export const costTooLargeMessage =
+  "Koszt wydruku jest zbyt duży, aby go zapisać. Zmniejsz wagę, ilość lub cenę filamentu.";
 export const printNotFoundMessage = "Ten wydruk już nie istnieje.";
 
 export type PrintFormState = {
@@ -13,6 +15,7 @@ export type PrintFormState = {
     image?: string[];
     filamentId?: string[];
     quantity?: string[];
+    pricePerKg?: string[];
     filamentUsed?: string[];
     duration?: string[];
     printedAt?: string[];

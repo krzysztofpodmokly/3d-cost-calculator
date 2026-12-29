@@ -5,7 +5,13 @@ import { ColorSwatch } from "@/components/color-swatch";
 import { DialogForm, FormField } from "@/components/form-dialog";
 import { ImageField } from "@/components/image-field";
 import { LiveValue, LiveValues } from "@/components/live-values";
-import { Field, FieldError, FieldTitle } from "@/components/ui/field";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Field,
+  FieldError,
+  FieldLabel,
+  FieldTitle,
+} from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -20,6 +26,8 @@ import {
   calculatePrintCost,
   formatPrice,
   formatPricePerKilogram,
+  parseFilamentPrice,
+  toPriceInput,
 } from "@/lib/pricing";
 import type { PrintDetails } from "@/lib/products";
 import {
@@ -57,10 +65,26 @@ export function PrintForm({
   const [filamentUsed, setFilamentUsed] = useState(
     print ? toWeightInput(print.filamentUsed) : ""
   );
+  const [priceOverride, setPriceOverride] = useState(
+    print?.priceOverridden ?? false
+  );
+  const [pricePerKg, setPricePerKg] = useState(
+    print?.priceOverridden ? toPriceInput(print.price) : ""
+  );
+  const priceOverrideId = useId();
   const [today] = useState(() => toDateInput(new Date()));
 
   const choices = print ? withOwnFilament(filaments, print) : filaments;
   const filament = choices.find(({ id }) => String(id) === filamentId);
+  const enteredPrice = parseFilamentPrice(pricePerKg);
+  const catalogPrice = filament && {
+    price: filament.spoolPrice,
+    priceBasis: filament.spoolWeight,
+  };
+  const overridePrice =
+    enteredPrice === null
+      ? undefined
+      : { price: enteredPrice, priceBasis: 1000 };
 
   return (
     <DialogForm action={action} failedMessage={saveFailedMessage}>
@@ -104,6 +128,32 @@ export function PrintForm({
               </Select>
             )}
           </FormField>
+          <Field orientation="horizontal">
+            <Checkbox
+              id={priceOverrideId}
+              name="priceOverride"
+              checked={priceOverride}
+              onCheckedChange={setPriceOverride}
+            />
+            <FieldLabel htmlFor={priceOverrideId}>
+              Własna cena filamentu
+            </FieldLabel>
+          </Field>
+          {priceOverride && (
+            <FormField label="Cena za kg (zł)" errors={errors.pricePerKg}>
+              {(inputProps) => (
+                <Input
+                  {...inputProps}
+                  name="pricePerKg"
+                  value={pricePerKg}
+                  onChange={(event) => setPricePerKg(event.target.value)}
+                  required
+                  inputMode="decimal"
+                  autoComplete="off"
+                />
+              )}
+            </FormField>
+          )}
           <FormField label="Ilość (szt.)" errors={errors.quantity}>
             {(inputProps) => (
               <Input
@@ -134,7 +184,7 @@ export function PrintForm({
             )}
           </FormField>
           <LiveCost
-            filament={filament}
+            price={priceOverride ? overridePrice : catalogPrice}
             quantity={parseQuantity(quantity)}
             filamentUsed={parseWeight(filamentUsed)}
             savedCost={print?.cost}
@@ -172,13 +222,16 @@ export function PrintForm({
 
 /**
  * Adds the Print's own Filament when it is archived. Its price is the Print's
- * Price Snapshot, which the server keeps unless another Filament is saved.
+ * Price Snapshot, which the server keeps unless another Filament is saved. After
+ * a Price Override it is the Catalog Price, which removing the override takes.
  */
 function withOwnFilament(
   filaments: SelectableFilament[],
-  { filament, price, priceBasis }: PrintValues
+  { filament, price, priceBasis, priceOverridden }: PrintValues
 ): FilamentChoice[] {
-  const own = { ...filament, spoolPrice: price, spoolWeight: priceBasis };
+  const own = priceOverridden
+    ? filament
+    : { ...filament, spoolPrice: price, spoolWeight: priceBasis };
   return filaments.some(({ id }) => id === own.id)
     ? filaments.map((other) => (other.id === own.id ? own : other))
     : [{ ...own, archived: true }, ...filaments];
@@ -255,12 +308,13 @@ function DurationField({
 
 /** The cost the entered values give; the server calculates the saved one. */
 function LiveCost({
-  filament,
+  price,
   quantity,
   filamentUsed,
   savedCost,
 }: {
-  filament?: SelectableFilament;
+  /** Undefined until a Filament is chosen or a valid Price Override entered. */
+  price?: Pick<PrintDetails, "price" | "priceBasis">;
   /** Null while the entered value is invalid, like the weight. */
   quantity: number | null;
   filamentUsed: number | null;
@@ -268,13 +322,8 @@ function LiveCost({
   savedCost?: number;
 }) {
   const costOf = (pieces: number | null) =>
-    filament && pieces && filamentUsed
-      ? calculatePrintCost({
-          filamentUsed,
-          quantity: pieces,
-          price: filament.spoolPrice,
-          priceBasis: filament.spoolWeight,
-        })
+    price && pieces && filamentUsed
+      ? calculatePrintCost({ ...price, filamentUsed, quantity: pieces })
       : null;
   const show = (cost: number | null) =>
     cost === null ? "—" : formatPrice(cost);
@@ -294,9 +343,7 @@ function LiveCost({
       <LiveValue
         label="Cena filamentu"
         value={
-          filament
-            ? formatPricePerKilogram(filament.spoolPrice, filament.spoolWeight)
-            : "—"
+          price ? formatPricePerKilogram(price.price, price.priceBasis) : "—"
         }
       />
     </LiveValues>
