@@ -77,6 +77,7 @@ Editing a Print is an explicit change, so recalculate deliberately and show the 
 
 - Changing the grams or quantity recalculates `cost` from the Print's own snapshot, not the current catalog.
 - Changing the Filament takes the new Filament's current catalog price, unless the price is overridden.
+- Removing a saved override takes the Filament's current catalog price, even when the Print's own Filament is archived, because the earlier snapshot was not kept.
 
 ### Components
 

@@ -43,7 +43,14 @@ export function PrintCard({
         />
       </div>
       <div className="flex flex-1 flex-col gap-4 p-4">
-        <h3 className="font-medium wrap-anywhere">{print.name}</h3>
+        <div className="flex flex-col items-start gap-2">
+          <h3 className="font-medium wrap-anywhere">{print.name}</h3>
+          {print.priceOverridden && (
+            <p className="rounded-full border px-2 py-0.5 text-xs">
+              Własna cena filamentu
+            </p>
+          )}
+        </div>
         <dl className="flex flex-col gap-3 text-sm">
           <CardRow label="Filament">
             <span className="wrap-anywhere">
