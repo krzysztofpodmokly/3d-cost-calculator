@@ -95,6 +95,28 @@ export function calculatePrintCost({
   return roundHalfUp(exact);
 }
 
+/**
+ * Cost of a Component Usage in grosze: `quantity × unitPrice`, rounded half up
+ * once to a whole grosz. The quantity has at most 2 decimal places.
+ */
+export function calculateUsageCost({
+  quantity,
+  unitPrice,
+}: {
+  quantity: number;
+  unitPrice: number;
+}): number {
+  assertPositive(quantity, "quantity");
+  assertNonNegative(unitPrice, "unitPrice");
+  assertInteger(unitPrice, "unitPrice");
+  // Whole hundredths keep the product exact, also for large costs.
+  const hundredths = Math.round(quantity * 100);
+  if (hundredths / 100 !== quantity) {
+    throw new RangeError("quantity must have at most 2 decimal places");
+  }
+  return Math.round((hundredths * unitPrice) / 100);
+}
+
 /** Sums amounts in grosze, e.g. the print costs of a product. */
 export function sumCosts(costs: readonly number[]): number {
   return costs.reduce((total, cost) => {

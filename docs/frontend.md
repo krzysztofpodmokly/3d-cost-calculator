@@ -19,7 +19,7 @@ Planned UI libraries, added with the first task that needs each one: Framer Moti
 The application should feel like a professional, practical production tool rather than a flashy marketing website.
 
 - Use Product cards with representative images as the primary `/products` view.
-- Keep everything about a Product on `/products/[slug]`: totals, the Project File preview and download, and a card per Print with its image and all print parameters. Prints have no page of their own.
+- Keep everything about a Product on `/products/[slug]`: totals, the Project File preview and download, a card per Print with its image and all print parameters, and a card per Component Usage. Neither has a page of its own.
 - Use thumbnails for Products, Prints, and Components where they help identify physical items.
 - Make cost breakdowns easy to scan and trace to individual records; mark overridden prices visibly.
 - Provide loading, empty, error, and form-validation states.

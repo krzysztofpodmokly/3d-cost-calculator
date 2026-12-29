@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   calculatePrintCost,
+  calculateUsageCost,
   formatPrice,
   formatPricePerKilogram,
   parseEnteredPrice,
@@ -121,6 +122,42 @@ describe("calculatePrintCost", () => {
     expect(() => printCost(42, -1, 1000)).toThrow(RangeError);
     expect(() => printCost(42, 8900, 0)).toThrow(RangeError);
     expect(() => printCost(Number.NaN, 8900, 1000)).toThrow(RangeError);
+  });
+});
+
+describe("calculateUsageCost", () => {
+  it.each([
+    [3, 219, 657],
+    [2.5, 2490, 6225],
+    // 0.33 × 2490 = 821.7
+    [0.33, 2490, 822],
+    // 0.1 × 4 = 0.4
+    [0.1, 4, 0],
+    [2.5, 0, 0],
+  ])("costs %d units at %d grosze as %d", (quantity, unitPrice, expected) => {
+    expect(calculateUsageCost({ quantity, unitPrice })).toBe(expected);
+  });
+
+  it("rounds exact halves up despite floating-point noise", () => {
+    // 1.15 × 50 is 57.49999999999999 in float math
+    expect(calculateUsageCost({ quantity: 1.15, unitPrice: 50 })).toBe(58);
+    // 999 999.5 × 999 999 = 999 998 500 000.5
+    expect(calculateUsageCost({ quantity: 999999.5, unitPrice: 999999 })).toBe(
+      999998500001
+    );
+  });
+
+  it.each([
+    [0, 219],
+    [-1, 219],
+    [0.125, 219],
+    [Number.NaN, 219],
+    [1, -1],
+    [1, 2.5],
+  ])("rejects %d units at %d grosze", (quantity, unitPrice) => {
+    expect(() => calculateUsageCost({ quantity, unitPrice })).toThrow(
+      RangeError
+    );
   });
 });
 

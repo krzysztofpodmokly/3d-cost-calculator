@@ -1,6 +1,13 @@
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { filaments, prints, products } from "@/db/schema";
+import {
+  components,
+  componentUsages,
+  filaments,
+  prints,
+  products,
+  type NewComponentUsage,
+} from "@/db/schema";
 import { createTestDb, type TestDb } from "@/test/setup";
 import { getProduct, listProducts } from "./products";
 
@@ -57,6 +64,40 @@ function insertPrints(productId: number, costs: number[]) {
     .run();
 }
 
+function insertComponent() {
+  return testDb
+    .insert(components)
+    .values({
+      name: "COB 12 V",
+      category: "led_strip",
+      unit: "m",
+      unitPrice: 2490,
+      imageKey: "cob.png",
+    })
+    .returning()
+    .get();
+}
+
+function insertComponentUsage(
+  productId: number,
+  componentId: number,
+  values: Partial<NewComponentUsage> = {}
+) {
+  return testDb
+    .insert(componentUsages)
+    .values({
+      productId,
+      componentId,
+      quantity: 2.5,
+      unit: "m",
+      unitPrice: 2490,
+      cost: 6225,
+      ...values,
+    })
+    .returning()
+    .get();
+}
+
 describe("listProducts", () => {
   it("returns nothing when there are no Products", async () => {
     expect(await listProducts()).toEqual([]);
@@ -105,6 +146,21 @@ describe("listProducts", () => {
       expect.objectContaining({ name: "empty", printCount: 0, cost: 0 }),
     ]);
   });
+
+  it("adds the stored costs of Component Usages without counting them as Prints", async () => {
+    const cafe = insertProduct("cafe", new Date("2026-03-01"));
+    const bar = insertProduct("bar", new Date("2026-02-01"));
+    insertPrints(cafe.id, [377, 1508]);
+    const component = insertComponent();
+    insertComponentUsage(cafe.id, component.id, { cost: 6225 });
+    insertComponentUsage(cafe.id, component.id, { cost: 822 });
+    insertComponentUsage(bar.id, component.id, { cost: 657 });
+
+    expect(await listProducts()).toMatchObject([
+      { name: "cafe", printCount: 2, cost: 8932 },
+      { name: "bar", printCount: 0, cost: 657 },
+    ]);
+  });
 });
 
 describe("getProduct", () => {
@@ -114,10 +170,11 @@ describe("getProduct", () => {
     expect(await getProduct("bar")).toBeUndefined();
   });
 
-  it("returns zero totals for a Product without Prints", async () => {
+  it("returns zero totals for a Product without Prints and Component Usages", async () => {
     const cafe = insertProduct("cafe", new Date("2026-01-01"));
     const bar = insertProduct("bar", new Date("2026-01-01"));
     insertPrints(bar.id, [250]);
+    insertComponentUsage(bar.id, insertComponent().id);
 
     expect(await getProduct("cafe")).toEqual({
       id: cafe.id,
@@ -126,6 +183,9 @@ describe("getProduct", () => {
       imageKey: "cafe.png",
       projectFile: null,
       prints: [],
+      componentUsages: [],
+      printsCost: 0,
+      componentsCost: 0,
       cost: 0,
       filamentUsed: 0,
       duration: 0,
@@ -285,5 +345,62 @@ describe("getProduct", () => {
         cost,
       }));
     expect(snapshots(after)).toEqual(snapshots(before));
+  });
+
+  it("adds the Print and Component subtotals up to the Product Cost", async () => {
+    const cafe = insertProduct("cafe", new Date("2026-01-01"));
+    insertPrints(cafe.id, [377, 1508]);
+    const component = insertComponent();
+    insertComponentUsage(cafe.id, component.id, { cost: 6225 });
+    insertComponentUsage(cafe.id, component.id, { cost: 822 });
+
+    expect(await getProduct("cafe")).toMatchObject({
+      printsCost: 1885,
+      componentsCost: 7047,
+      cost: 8932,
+    });
+  });
+
+  it("returns each Component Usage as recorded, with the current name and image, after its Component changed", async () => {
+    const cafe = insertProduct("cafe", new Date("2026-01-01"));
+    const component = insertComponent();
+    const { id } = insertComponentUsage(cafe.id, component.id);
+    testDb
+      .update(components)
+      .set({
+        name: "COB 24 V",
+        unit: "pcs",
+        unitPrice: 9900,
+        archivedAt: new Date(),
+      })
+      .run();
+
+    expect(await getProduct("cafe")).toMatchObject({ cost: 6225 });
+    expect((await getProduct("cafe"))?.componentUsages).toEqual([
+      {
+        id,
+        quantity: 2.5,
+        unit: "m",
+        unitPrice: 2490,
+        cost: 6225,
+        component: { name: "COB 24 V", imageKey: "cob.png" },
+      },
+    ]);
+  });
+
+  it("lists Component Usages in the order they were added", async () => {
+    const cafe = insertProduct("cafe", new Date("2026-01-01"));
+    const { id } = insertComponent();
+    const add = (quantity: number, createdAt: Date) =>
+      insertComponentUsage(cafe.id, id, { quantity, createdAt });
+    add(4, new Date("2026-03-01"));
+    add(1, new Date("2026-01-01"));
+    add(2, new Date("2026-02-01"));
+    add(3, new Date("2026-02-01"));
+
+    const product = await getProduct("cafe");
+    expect(product?.componentUsages.map(({ quantity }) => quantity)).toEqual([
+      1, 2, 3, 4,
+    ]);
   });
 });

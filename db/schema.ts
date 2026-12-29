@@ -200,6 +200,43 @@ export const prints = sqliteTable(
   ]
 );
 
+export const componentUsages = sqliteTable(
+  "component_usages",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    productId: integer("product_id")
+      .notNull()
+      .references(() => products.id, { onDelete: "cascade" }),
+    componentId: integer("component_id")
+      .notNull()
+      .references(() => components.id, { onDelete: "restrict" }),
+    /** How many `unit`s were used; whole for pieces. */
+    quantity: real("quantity").notNull(),
+    /** Snapshot: the unit that `quantity` and `unitPrice` refer to. */
+    unit: text("unit", { enum: componentUnits }).notNull(),
+    /** Snapshot: price of one `unit`, in grosze. */
+    unitPrice: integer("unit_price").notNull(),
+    /** Snapshot: cost of the whole quantity in grosze, rounded half up when saved. */
+    cost: integer("cost").notNull(),
+    ...timestamps,
+  },
+  (table) => [
+    index("component_usages_product_id_idx").on(table.productId),
+    index("component_usages_component_id_idx").on(table.componentId),
+    check("component_usages_quantity_check", sql`${table.quantity} > 0`),
+    check(
+      "component_usages_whole_pieces_check",
+      sql`${table.unit} <> 'pcs' or ${table.quantity} = round(${table.quantity})`
+    ),
+    check(
+      "component_usages_unit_check",
+      sql`${table.unit} in (${sqlList(componentUnits)})`
+    ),
+    check("component_usages_unit_price_check", sql`${table.unitPrice} >= 0`),
+    check("component_usages_cost_check", sql`${table.cost} >= 0`),
+  ]
+);
+
 export type Filament = typeof filaments.$inferSelect;
 export type NewFilament = typeof filaments.$inferInsert;
 export type Component = typeof components.$inferSelect;
@@ -208,3 +245,5 @@ export type Product = typeof products.$inferSelect;
 export type NewProduct = typeof products.$inferInsert;
 export type Print = typeof prints.$inferSelect;
 export type NewPrint = typeof prints.$inferInsert;
+export type ComponentUsage = typeof componentUsages.$inferSelect;
+export type NewComponentUsage = typeof componentUsages.$inferInsert;

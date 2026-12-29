@@ -1,3 +1,4 @@
+import { ComponentUsageCardSkeleton } from "@/components/component-usage-card";
 import { PrintCardSkeleton } from "@/components/print-card";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -14,7 +15,7 @@ export default function Loading() {
           <Skeleton className="h-8 w-2/3" />
           <Skeleton className="h-6 w-full" />
         </div>
-        <Skeleton className="h-44 rounded-xl" />
+        <Skeleton className="h-60 rounded-xl" />
         <Skeleton className="h-36 rounded-xl" />
       </div>
       <div className="flex flex-col gap-4 lg:col-span-2">
@@ -25,6 +26,17 @@ export default function Loading() {
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 3 }, (_, index) => (
             <PrintCardSkeleton key={index} />
+          ))}
+        </div>
+      </div>
+      <div className="flex flex-col gap-4 lg:col-span-2">
+        <div className="flex items-center justify-between gap-4">
+          <Skeleton className="h-7 w-32" />
+          <Skeleton className="h-8 w-40" />
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {Array.from({ length: 3 }, (_, index) => (
+            <ComponentUsageCardSkeleton key={index} />
           ))}
         </div>
       </div>

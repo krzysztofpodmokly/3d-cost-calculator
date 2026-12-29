@@ -22,14 +22,14 @@ For a seed-only or query-only change, do step 5 only.
 
 ## Seed data
 
-`pnpm db:seed` runs `scripts/seed.ts`: it applies pending migrations, then inserts sample data into an empty database. When any Filament, Component, Product, or Print exists, it skips the insert, so real records are never overwritten.
+`pnpm db:seed` runs `scripts/seed.ts`: it applies pending migrations, then inserts sample data into an empty database. When any Filament, Component, Product, Print, or Component Usage exists, it skips the insert, so real records are never overwritten.
 
 ### Changing the seed
 
 - Insert everything in the existing transaction.
 - Compute costs with `lib/pricing.ts` and slugs with `lib/slug.ts`, so sample rows match what the app would save.
 - Save images from `scripts/seed-images/` through `lib/storage.ts`.
-- Give each Print a price snapshot copied from its Filament, as `fromCatalog` does.
+- Give each Print a price snapshot copied from its Filament, as `fromCatalog` does, and each Component Usage one copied from its Component, as `usageOf` does.
 - When adding a table, seed it and include it in the `hasData` check.
 
 ### Verifying the seed

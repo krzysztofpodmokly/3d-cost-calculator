@@ -62,6 +62,14 @@ export function formatPrintCount(count: number): string {
   return `${count} wydruków`;
 }
 
+/** Formats a number of Products for display, e.g. 2 → "2 produkty". */
+export function formatProductCount(count: number): string {
+  const category = pluralRules.select(count);
+  if (category === "one") return `${count} produkt`;
+  if (category === "few") return `${count} produkty`;
+  return `${count} produktów`;
+}
+
 /** Names a Filament for display, e.g. "Devil Design PLA, White". */
 export function formatFilamentName({
   manufacturer,
@@ -106,6 +114,15 @@ export const componentUnitNames: Record<ComponentUnit, string> = {
   kg: "kg",
   ml: "ml",
 };
+
+const quantityFormatter = new Intl.NumberFormat("pl-PL", {
+  maximumFractionDigits: 2,
+});
+
+/** Formats a quantity of a Component for display, e.g. 2.5 of "m" → "2,5 m". */
+export function formatQuantity(quantity: number, unit: ComponentUnit): string {
+  return `${quantityFormatter.format(quantity)} ${componentUnitNames[unit]}`;
+}
 
 /** Formats the price of one unit for display, e.g. 2490 per "m" → "24,90 zł/m". */
 export function formatUnitPrice(price: number, unit: ComponentUnit): string {

@@ -7,6 +7,7 @@ import type { CatalogComponent } from "@/lib/components";
 import {
   componentCategoryNames,
   formatDate,
+  formatProductCount,
   formatUnitPrice,
 } from "@/lib/format";
 
@@ -39,6 +40,9 @@ export function ComponentCard({ component }: { component: CatalogComponent }) {
         </CardRow>
         <CardRow label="Cena z dnia">
           {formatDate(component.priceUpdatedAt)}
+        </CardRow>
+        <CardRow label="Użycie">
+          {formatProductCount(component.productCount)}
         </CardRow>
         {component.supplier && (
           <CardRow label="Dostawca">
@@ -78,7 +82,7 @@ export function ComponentCardSkeleton() {
           <Skeleton className="h-5 w-1/3" />
         </div>
       </div>
-      <Skeleton className="h-20" />
+      <Skeleton className="h-26" />
       <Skeleton className="h-8 w-24" />
     </div>
   );

@@ -1,7 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { components, type NewComponent } from "@/db/schema";
+import {
+  components,
+  componentUsages,
+  products,
+  type NewComponent,
+} from "@/db/schema";
 import { createTestDb, type TestDb } from "@/test/setup";
-import { listCatalogComponents } from "./components";
+import { listCatalogComponents, listSelectableComponents } from "./components";
 
 let testDb: TestDb;
 vi.mock("@/db", () => ({ getDb: () => testDb }));
@@ -41,7 +46,37 @@ describe("listCatalogComponents", () => {
     } as const;
     const { id } = insertComponent(shown);
 
-    expect(await listCatalogComponents()).toEqual([{ id, ...shown }]);
+    expect(await listCatalogComponents()).toEqual([
+      { id, ...shown, productCount: 0 },
+    ]);
+  });
+
+  it("counts each Product that uses a Component once", async () => {
+    const strip = insertComponent({ name: "A" });
+    insertComponent({ name: "B" });
+    const addUsages = (slug: string, count: number) => {
+      const product = testDb
+        .insert(products)
+        .values({ name: slug, slug, imageKey: "product.png" })
+        .returning()
+        .get();
+      const usage = {
+        productId: product.id,
+        componentId: strip.id,
+        quantity: 1,
+        unit: "m",
+        unitPrice: 2490,
+        cost: 2490,
+      } as const;
+      testDb.insert(componentUsages).values(Array(count).fill(usage)).run();
+    };
+    addUsages("cafe", 3);
+    addUsages("bar", 1);
+
+    expect(await listCatalogComponents()).toMatchObject([
+      { name: "A", productCount: 2 },
+      { name: "B", productCount: 0 },
+    ]);
   });
 
   it("sorts by category in the order of the fixed list, then by name", async () => {
@@ -73,5 +108,23 @@ describe("listCatalogComponents", () => {
       "Wkręt",
       "Klej",
     ]);
+  });
+});
+
+describe("listSelectableComponents", () => {
+  it("offers all but Archived Components, in the order of the Catalog", async () => {
+    insertComponent({ category: "other", name: "Klej", unit: "ml" });
+    insertComponent({ name: "Stara taśma", archivedAt: new Date() });
+    const { id } = insertComponent({ name: "Taśma" });
+
+    const list = await listSelectableComponents();
+    expect(list.map(({ name }) => name)).toEqual(["Taśma", "Klej"]);
+    expect(list[0]).toEqual({
+      id,
+      name: "Taśma",
+      category: "led_strip",
+      unit: "m",
+      unitPrice: 2490,
+    });
   });
 });

@@ -102,7 +102,8 @@ export async function updateProduct(
 }
 
 /**
- * Deletes a Product with its Prints and all their files, then opens the list.
+ * Deletes a Product with its Prints, all their files, and its Component Usages,
+ * then opens the list. The Components and their images stay in the Catalog.
  * A Product that is already gone counts as deleted.
  */
 export async function deleteProduct(id: number): Promise<{ error: string }> {
@@ -117,6 +118,8 @@ export async function deleteProduct(id: number): Promise<{ error: string }> {
 
   revalidatePath("/products");
   revalidatePath("/products/[slug]", "page");
+  // Shows how many Products use each Component.
+  revalidatePath("/components");
   // The Product's address no longer exists, so keep it out of the history.
   redirect("/products", "replace");
 }

@@ -4,12 +4,12 @@
 
 ### Product
 
-One specific neon sign. It aggregates the Prints and non-printed component usage records used to produce it.
+One specific neon sign. It aggregates the Prints and Component Usages that went into it.
 
 - Fields: name, description, required image, optional Project File, timestamps.
 - URL: `/products/[slug]`. The slug is generated from the name (`lib/slug.ts`) and regenerated when the name changes; old URLs then return 404. Duplicate names get `-2`, `-3`, …
 - Counts, total cost, filament, and duration are derived from associated records, never stored or entered manually.
-- Deleting a Product deletes its Prints (`on delete cascade`). Delete the stored images and Project File too, after the database delete succeeds.
+- Deleting a Product deletes its Prints and Component Usages (`on delete cascade`). Delete its stored images and Project File too, after the database delete succeeds. The Components and their images stay.
 
 ### Project File
 
@@ -48,7 +48,14 @@ A catalog entry for a non-printed item: LED strip, cable, power supply, Gledopto
 
 ### Component Usage
 
-Planned, not yet in the schema. The record of a Component used in a Product, kept separate from the reusable catalog entry, with its own quantity and unit-price snapshot.
+The record of a Component used in a Product, kept separate from the reusable catalog entry.
+
+- Fields: Product, Component, quantity, and the snapshotted unit price, unit, and cost.
+- The quantity is above 0: a whole number for pieces (`pcs`), at most 2 decimal places for other units.
+- One Component may appear in a Product more than once, so purchases at different prices stay separate.
+- An Archived Component cannot be added; its existing records can still be edited and deleted.
+- A Component that any Component Usage refers to cannot be deleted; the foreign key enforces this.
+- The Component's name and image are shown as they are in the Catalog now. Only the price, unit, and cost are frozen.
 
 ## Cost calculations
 
@@ -86,13 +93,17 @@ Editing a Print is an explicit change, so recalculate deliberately and show the 
 - Changing the Filament takes the new Filament's current catalog price, unless the price is overridden.
 - Removing a saved override takes the Filament's current catalog price, even when the Print's own Filament is archived, because the earlier snapshot was not kept.
 
-### Components
+### Component Usage cost
 
-Usage cost = `quantity × snapshotted unit price`. Check unit compatibility and validate values. The same snapshot rule applies: catalog price changes never alter recorded usage costs.
+- Adding a Component Usage copies the Component's current unit price and unit. No Catalog change ever writes to it.
+- `cost` = `round_half_up(quantity × unitPrice)`, rounded once when saved (`calculateUsageCost`). A cost too large to store exactly is refused.
+- Example: 0.33 m at 24.90 zł/m → 0.33 × 2490 = 821.7 → `822` grosze (8,22 zł).
+- Only the quantity can be edited. It is checked against the record's own unit, and the cost is recalculated from its own unit price. To use another Component, delete the record and add a new one.
+- There is no Price Override for Component Usages.
 
 ### Product total
 
-Sum of Print costs, component usage costs, and any further cost categories implemented within scope. Show the Print and component subtotals, the total, and a drill-down to each contributing record.
+The sum of the Print subtotal and the Component subtotal, which are sums of the stored Print Costs and Component Usage costs. All three are derived in `lib/products.ts`, never stored. The Product page shows them above a card for each contributing record.
 
 ### Optional energy estimate
 

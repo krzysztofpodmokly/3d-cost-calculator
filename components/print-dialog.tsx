@@ -1,10 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { PencilIcon, PlusIcon } from "lucide-react";
 import { createPrint, updatePrint } from "@/app/products/[slug]/actions";
 import { FormDialog } from "@/components/form-dialog";
 import { PrintForm, type PrintValues } from "@/components/print-form";
+import { TextLink } from "@/components/text-link";
 import { Button } from "@/components/ui/button";
 import type { SelectableFilament } from "@/lib/filaments";
 
@@ -32,14 +32,7 @@ export function AddPrintDialog({
         filaments.length === 0 ? (
           <p className="text-muted-foreground">
             Brak filamentów do wyboru. Aby dodać wydruk, najpierw dodaj filament
-            w{" "}
-            <Link
-              href="/filaments"
-              className="rounded-sm text-foreground underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-            >
-              katalogu filamentów
-            </Link>
-            .
+            w <TextLink href="/filaments">katalogu filamentów</TextLink>.
           </p>
         ) : (
           <PrintForm

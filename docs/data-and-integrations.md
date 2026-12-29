@@ -4,7 +4,7 @@
 
 SQLite through `better-sqlite3` and Drizzle ORM.
 
-- **Schema**: `db/schema.ts` is the single source of truth. Implemented tables: `filaments`, `components`, `products`, `prints`.
+- **Schema**: `db/schema.ts` is the single source of truth. Implemented tables: `filaments`, `components`, `products`, `prints`, `component_usages`.
 - **Connection**: `getDb()` from `db/index.ts`. The module imports `server-only`, so call it from Server Components, Server Actions, and route handlers. Standalone Node scripts open their own connection, as `scripts/seed.ts` does.
 - **Database file**: `DATABASE_URL`, defaulting to `data.db` (git-ignored).
 - **Migrations and seed data**: follow [database-migrations.md](database-migrations.md).
@@ -19,7 +19,7 @@ SQLite through `better-sqlite3` and Drizzle ORM.
 - Integer autoincrement primary keys. Products also carry a unique `slug` for URLs.
 - Back domain rules with constraints: `CHECK` for value ranges, foreign keys with a deliberate `onDelete`, indexes on foreign keys.
 - Use a transaction when a multi-step write must stay consistent.
-- Add tables when a task needs them. Component Usages are planned and not yet in the schema.
+- Add tables when a task needs them.
 
 ## Validation
 

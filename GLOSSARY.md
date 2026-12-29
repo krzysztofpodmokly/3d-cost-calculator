@@ -13,7 +13,7 @@ A printed element of one Product, made from one Filament, in one or more identic
 _Avoid_: Part, element, job, print job
 
 **Quantity**:
-The number of identical pieces a Print covers; its weight and duration are recorded per piece.
+The number of identical pieces a Print covers, with its weight and duration recorded per piece; for a Component Usage, how many units of the Component went into the Product.
 _Avoid_: Count, copies
 
 **Project File**:

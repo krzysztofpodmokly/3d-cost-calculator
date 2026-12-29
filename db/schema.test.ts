@@ -3,10 +3,12 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { createTestDb, type TestDb } from "@/test/setup";
 import {
   components,
+  componentUsages,
   filaments,
   prints,
   products,
   type NewComponent,
+  type NewComponentUsage,
   type NewFilament,
   type NewPrint,
   type NewProduct,
@@ -61,6 +63,40 @@ function insertPrint(
       price: 8900,
       priceBasis: 1000,
       cost: 374,
+      ...values,
+    })
+    .returning()
+    .get();
+}
+
+function insertComponent(values: Partial<NewComponent> = {}) {
+  return db
+    .insert(components)
+    .values({
+      name: "COB 12 V",
+      category: "led_strip",
+      unit: "m",
+      unitPrice: 2490,
+      ...values,
+    })
+    .returning()
+    .get();
+}
+
+function insertComponentUsage(
+  productId: number,
+  componentId: number,
+  values: Partial<NewComponentUsage> = {}
+) {
+  return db
+    .insert(componentUsages)
+    .values({
+      productId,
+      componentId,
+      quantity: 2.5,
+      unit: "m",
+      unitPrice: 2490,
+      cost: 6225,
       ...values,
     })
     .returning()
@@ -232,20 +268,6 @@ describe("prints", () => {
 });
 
 describe("components", () => {
-  function insertComponent(values: Partial<NewComponent> = {}) {
-    return db
-      .insert(components)
-      .values({
-        name: "COB 12 V",
-        category: "led_strip",
-        unit: "m",
-        unitPrice: 2490,
-        ...values,
-      })
-      .returning()
-      .get();
-  }
-
   it("needs only a name, category, unit, and unit price", () => {
     const row = insertComponent();
     expect(row).toMatchObject({
@@ -279,4 +301,65 @@ describe("components", () => {
       );
     }
   );
+});
+
+describe("component usages", () => {
+  let productId: number;
+  let componentId: number;
+
+  beforeEach(() => {
+    productId = insertProduct().id;
+    componentId = insertComponent().id;
+  });
+
+  it("can record the same component twice in a product", () => {
+    insertComponentUsage(productId, componentId);
+    insertComponentUsage(productId, componentId);
+    expect(db.select().from(componentUsages).all()).toHaveLength(2);
+  });
+
+  it("can be free", () => {
+    expect(
+      insertComponentUsage(productId, componentId, { unitPrice: 0, cost: 0 })
+    ).toMatchObject({ unitPrice: 0, cost: 0 });
+  });
+
+  it("rejects a missing component or product", () => {
+    expect(() => insertComponentUsage(productId, 999)).toThrow(
+      /FOREIGN KEY constraint failed/
+    );
+    expect(() => insertComponentUsage(999, componentId)).toThrow(
+      /FOREIGN KEY constraint failed/
+    );
+  });
+
+  it.each([
+    ["zero quantity", { quantity: 0 }],
+    ["a fraction of a piece", { quantity: 1.5, unit: "pcs" }],
+    ["an unknown unit", { unit: "mm" as NewComponentUsage["unit"] }],
+    ["a negative unit price", { unitPrice: -1 }],
+    ["a negative cost", { cost: -1 }],
+  ] as const)("rejects %s", (_label, values) => {
+    expect(() => insertComponentUsage(productId, componentId, values)).toThrow(
+      /CHECK constraint failed/
+    );
+  });
+
+  it("are deleted with their product, unlike the component", () => {
+    const other = insertProduct({ slug: "other" });
+    insertComponentUsage(productId, componentId);
+    const kept = insertComponentUsage(other.id, componentId);
+
+    db.delete(products).where(eq(products.id, productId)).run();
+
+    expect(db.select().from(componentUsages).all()).toEqual([kept]);
+    expect(db.select().from(components).all()).toHaveLength(1);
+  });
+
+  it("keep their component from being deleted", () => {
+    insertComponentUsage(productId, componentId);
+    expect(() =>
+      db.delete(components).where(eq(components.id, componentId)).run()
+    ).toThrow(/FOREIGN KEY constraint failed/);
+  });
 });

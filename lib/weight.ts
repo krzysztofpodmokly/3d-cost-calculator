@@ -1,6 +1,6 @@
 // Weights in grams as forms take them, for both Prints and Spools.
 
-const weightPattern = /^\d{1,6}(?:[.,]\d{1,2})?$/;
+import { parsePositiveDecimal, toDecimalInput } from "@/lib/decimal-input";
 
 /** Says which weights `parseWeight` accepts. */
 export const invalidWeightMessage =
@@ -11,12 +11,10 @@ export const invalidWeightMessage =
  * more than 2 decimal places, or malformed input.
  */
 export function parseWeight(input: string): number | null {
-  const normalized = input.replace(/\s/g, "");
-  if (!weightPattern.test(normalized)) return null;
-  return Number(normalized.replace(",", ".")) || null;
+  return parsePositiveDecimal(input);
 }
 
 /** Writes a weight in grams as the form shows it, e.g. 42.37 → "42,37". */
 export function toWeightInput(grams: number): string {
-  return String(grams).replace(".", ",");
+  return toDecimalInput(grams);
 }

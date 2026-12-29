@@ -7,11 +7,11 @@ import Database from "better-sqlite3";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import * as schema from "../db/schema";
-import { calculatePrintCost } from "../lib/pricing";
+import { calculatePrintCost, calculateUsageCost } from "../lib/pricing";
 import { slugify } from "../lib/slug";
 import { deleteFile, saveFile } from "../lib/storage";
 
-const { components, filaments, prints, products } = schema;
+const { components, componentUsages, filaments, prints, products } = schema;
 
 const sqlite = new Database(process.env.DATABASE_URL ?? "data.db");
 sqlite.pragma("journal_mode = WAL");
@@ -27,7 +27,8 @@ const hasData =
   db.select({ id: components.id }).from(components).limit(1).get() ??
   db.select({ id: filaments.id }).from(filaments).limit(1).get() ??
   db.select({ id: products.id }).from(products).limit(1).get() ??
-  db.select({ id: prints.id }).from(prints).limit(1).get();
+  db.select({ id: prints.id }).from(prints).limit(1).get() ??
+  db.select({ id: componentUsages.id }).from(componentUsages).limit(1).get();
 
 if (hasData) {
   console.log("Database already contains data; seed skipped.");
@@ -56,7 +57,9 @@ async function seed() {
       clip: await saveImage("clip.png"),
       ledStrip: await saveImage("led-strip.png"),
     });
-    console.log("Seeded sample filaments, components, a product, and prints.");
+    console.log(
+      "Seeded sample filaments, components, a product, prints, and component usages."
+    );
   } catch (error) {
     await Promise.all(savedKeys.map(deleteFile));
     throw error;
@@ -107,7 +110,8 @@ function insertSampleData(
       .returning()
       .all();
 
-    tx.insert(components)
+    const [ledStrip, powerSupply, wagoConnector] = tx
+      .insert(components)
       .values([
         {
           name: "COB LED strip 12 V, warm white",
@@ -131,7 +135,8 @@ function insertSampleData(
           unitPrice: 219,
         },
       ])
-      .run();
+      .returning()
+      .all();
 
     const [cafeSign] = tx
       .insert(products)
@@ -196,6 +201,26 @@ function insertSampleData(
           duration: 18,
           ...fromCatalog(whitePla, 8.2, 4),
         },
+      ])
+      .run();
+
+    const usageOf = (
+      { id, unit, unitPrice }: schema.Component,
+      quantity: number
+    ): schema.NewComponentUsage => ({
+      productId: cafeSign.id,
+      componentId: id,
+      quantity,
+      unit,
+      unitPrice,
+      cost: calculateUsageCost({ quantity, unitPrice }),
+    });
+
+    tx.insert(componentUsages)
+      .values([
+        usageOf(ledStrip, 2.35),
+        usageOf(powerSupply, 1),
+        usageOf(wagoConnector, 3),
       ])
       .run();
   });

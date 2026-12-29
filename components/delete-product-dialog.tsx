@@ -14,7 +14,7 @@ export function DeleteProductDialog({
   return (
     <DeleteDialog
       title={`Usunąć produkt „${product.name}”?`}
-      description="Razem z nim zostaną usunięte jego wydruki, zdjęcia i plik projektu. Tej operacji nie można cofnąć."
+      description="Razem z nim zostaną usunięte jego wydruki, zdjęcia, plik projektu i lista użytych komponentów. Same komponenty i ich zdjęcia pozostaną w katalogu. Tej operacji nie można cofnąć."
       confirmLabel="Usuń produkt"
       failedMessage={deleteFailedMessage}
       action={() => deleteProduct(product.id)}

@@ -1,3 +1,24 @@
+CREATE TABLE `component_usages` (
+	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+	`product_id` integer NOT NULL,
+	`component_id` integer NOT NULL,
+	`quantity` real NOT NULL,
+	`unit` text NOT NULL,
+	`unit_price` integer NOT NULL,
+	`cost` integer NOT NULL,
+	`created_at` integer NOT NULL,
+	`updated_at` integer NOT NULL,
+	FOREIGN KEY (`product_id`) REFERENCES `products`(`id`) ON UPDATE no action ON DELETE cascade,
+	FOREIGN KEY (`component_id`) REFERENCES `components`(`id`) ON UPDATE no action ON DELETE restrict,
+	CONSTRAINT "component_usages_quantity_check" CHECK("component_usages"."quantity" > 0),
+	CONSTRAINT "component_usages_whole_pieces_check" CHECK("component_usages"."unit" <> 'pcs' or "component_usages"."quantity" = round("component_usages"."quantity")),
+	CONSTRAINT "component_usages_unit_check" CHECK("component_usages"."unit" in ('pcs', 'm', 'cm', 'g', 'kg', 'ml')),
+	CONSTRAINT "component_usages_unit_price_check" CHECK("component_usages"."unit_price" >= 0),
+	CONSTRAINT "component_usages_cost_check" CHECK("component_usages"."cost" >= 0)
+);
+--> statement-breakpoint
+CREATE INDEX `component_usages_product_id_idx` ON `component_usages` (`product_id`);--> statement-breakpoint
+CREATE INDEX `component_usages_component_id_idx` ON `component_usages` (`component_id`);--> statement-breakpoint
 CREATE TABLE `components` (
 	`id` integer PRIMARY KEY AUTOINCREMENT NOT NULL,
 	`name` text NOT NULL,

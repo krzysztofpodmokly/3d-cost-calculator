@@ -4,7 +4,12 @@ import path from "node:path";
 import { buffer } from "node:stream/consumers";
 import { eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { components, type NewComponent } from "@/db/schema";
+import {
+  components,
+  componentUsages,
+  products,
+  type NewComponent,
+} from "@/db/schema";
 import { listCatalogComponents } from "@/lib/components";
 import { openFile, saveFile } from "@/lib/storage";
 import { createTestDb, type TestDb } from "@/test/setup";
@@ -329,6 +334,35 @@ describe("updateComponent", () => {
       name: "COB 24 V",
       priceUpdatedAt,
     });
+  });
+
+  it("leaves recorded Component Usages as they are", async () => {
+    const { id } = addComponent();
+    const product = testDb
+      .insert(products)
+      .values({ name: "Neon", slug: "neon", imageKey: "neon.png" })
+      .returning()
+      .get();
+    const usage = testDb
+      .insert(componentUsages)
+      .values({
+        productId: product.id,
+        componentId: id,
+        quantity: 2.5,
+        unit: "m",
+        unitPrice: 2490,
+        cost: 6225,
+      })
+      .returning()
+      .get();
+
+    await updateComponent(
+      id,
+      componentForm({ name: "COB 24 V", unit: "pcs", unitPrice: "99" })
+    );
+
+    expect(readComponent(id)).toMatchObject({ unit: "pcs", unitPrice: 9900 });
+    expect(testDb.select().from(componentUsages).all()).toEqual([usage]);
   });
 
   it("clears the supplier, link, and notes", async () => {

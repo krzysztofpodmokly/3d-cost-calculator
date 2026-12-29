@@ -4,7 +4,13 @@ import path from "node:path";
 import { buffer } from "node:stream/consumers";
 import { eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { filaments, prints, products } from "@/db/schema";
+import {
+  components,
+  componentUsages,
+  filaments,
+  prints,
+  products,
+} from "@/db/schema";
 import { openFile, saveFile } from "@/lib/storage";
 import { createTestDb, type TestDb } from "@/test/setup";
 import { createProduct, deleteProduct, updateProduct } from "./actions";
@@ -13,7 +19,10 @@ let testDb: TestDb;
 let directory: string;
 
 vi.mock("@/db", () => ({ getDb: () => testDb }));
-vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+const revalidated = vi.hoisted(() => [] as string[]);
+vi.mock("next/cache", () => ({
+  revalidatePath: (path: string) => revalidated.push(path),
+}));
 // Like the real one, redirect() interrupts the action by throwing.
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
@@ -23,6 +32,7 @@ vi.mock("next/navigation", () => ({
 
 beforeEach(async () => {
   testDb = createTestDb();
+  revalidated.length = 0;
   directory = await mkdtemp(path.join(tmpdir(), "actions-test-"));
   vi.stubEnv("STORAGE_DIR", directory);
 });
@@ -383,6 +393,52 @@ describe("deleteProduct", () => {
 
     expect(readAll()).toEqual(before);
     expect((await readdir(directory)).sort()).toEqual(other.keys.sort());
+  });
+
+  it("deletes its Component Usages, keeps the Component and its image, and refreshes the pages", async () => {
+    const [{ product }, { product: other }] = [
+      await addFullProduct("neon"),
+      await addFullProduct("other"),
+    ];
+    const image = await saveFile(png, "png");
+    const component = testDb
+      .insert(components)
+      .values({
+        name: "COB 12 V",
+        category: "led_strip",
+        unit: "m",
+        unitPrice: 2490,
+        imageKey: image.key,
+      })
+      .returning()
+      .get();
+    const usage = {
+      componentId: component.id,
+      quantity: 2.5,
+      unit: "m",
+      unitPrice: 2490,
+      cost: 6225,
+    } as const;
+    testDb
+      .insert(componentUsages)
+      .values([
+        { ...usage, productId: product.id },
+        { ...usage, productId: other.id },
+      ])
+      .run();
+
+    await expect(deleteProduct(product.id)).rejects.toThrow("Redirected");
+
+    expect(testDb.select().from(componentUsages).all()).toMatchObject([
+      { productId: other.id },
+    ]);
+    expect(testDb.select().from(components).all()).toEqual([component]);
+    expect(await readdir(directory)).toContain(image.key);
+    expect(revalidated.sort()).toEqual([
+      "/components",
+      "/products",
+      "/products/[slug]",
+    ]);
   });
 
   it("keeps everything when the database delete fails", async () => {

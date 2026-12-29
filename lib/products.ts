@@ -4,7 +4,16 @@ import { cache } from "react";
 import { asc, desc, eq } from "drizzle-orm";
 import { connection } from "next/server";
 import { getDb } from "@/db";
-import { filaments, prints, products, type Print } from "@/db/schema";
+import {
+  components,
+  componentUsages,
+  filaments,
+  prints,
+  products,
+  type Component,
+  type ComponentUsage,
+  type Print,
+} from "@/db/schema";
 import { selectableColumns, type SelectableFilament } from "@/lib/filaments";
 import { sumCosts } from "@/lib/pricing";
 
@@ -34,20 +43,43 @@ export async function listProducts(): Promise<ProductListItem[]> {
     .orderBy(desc(products.createdAt), desc(products.id))
     .all();
 
-  const costsByProduct = new Map<number, number[]>();
-  for (const { productId, cost } of db
-    .select({ productId: prints.productId, cost: prints.cost })
-    .from(prints)
-    .all()) {
-    const costs = costsByProduct.get(productId);
-    if (costs) costs.push(cost);
-    else costsByProduct.set(productId, [cost]);
-  }
+  const printCosts = costsByProduct(
+    db
+      .select({ productId: prints.productId, cost: prints.cost })
+      .from(prints)
+      .all()
+  );
+  const usageCosts = costsByProduct(
+    db
+      .select({
+        productId: componentUsages.productId,
+        cost: componentUsages.cost,
+      })
+      .from(componentUsages)
+      .all()
+  );
 
   return rows.map((product) => {
-    const costs = costsByProduct.get(product.id) ?? [];
-    return { ...product, printCount: costs.length, cost: sumCosts(costs) };
+    const ofPrints = printCosts.get(product.id) ?? [];
+    const ofUsages = usageCosts.get(product.id) ?? [];
+    return {
+      ...product,
+      printCount: ofPrints.length,
+      cost: sumCosts([...ofPrints, ...ofUsages]),
+    };
   });
+}
+
+function costsByProduct(
+  rows: { productId: number; cost: number }[]
+): Map<number, number[]> {
+  const byProduct = new Map<number, number[]>();
+  for (const { productId, cost } of rows) {
+    const costs = byProduct.get(productId);
+    if (costs) costs.push(cost);
+    else byProduct.set(productId, [cost]);
+  }
+  return byProduct;
 }
 
 /** A Print with what its card shows; `cost` covers all pieces. */
@@ -70,6 +102,15 @@ export type PrintDetails = Pick<
   filament: SelectableFilament;
 };
 
+/** A Component Usage with what its card shows, at the price it was recorded with. */
+export type ComponentUsageDetails = Pick<
+  ComponentUsage,
+  "id" | "quantity" | "unit" | "unitPrice" | "cost"
+> & {
+  /** As it is in the Catalog now. */
+  component: Pick<Component, "name" | "imageKey">;
+};
+
 export type ProductDetails = {
   id: number;
   name: string;
@@ -82,7 +123,13 @@ export type ProductDetails = {
   projectFile: { key: string; name: string; size: number } | null;
   /** In the order they were added. */
   prints: PrintDetails[];
-  /** Product Cost in grosze. */
+  /** In the order they were added. */
+  componentUsages: ComponentUsageDetails[];
+  /** Sum of the Print Costs in grosze. */
+  printsCost: number;
+  /** Sum of the Component Usage costs in grosze. */
+  componentsCost: number;
+  /** Product Cost in grosze: both subtotals together. */
   cost: number;
   /** Grams of filament used by all pieces of all Prints. */
   filamentUsed: number;
@@ -91,7 +138,7 @@ export type ProductDetails = {
 };
 
 /**
- * Reads one Product with its Prints and totals, or undefined for an unknown slug.
+ * Reads one Product with its Prints, Component Usages, and totals, or undefined for an unknown slug.
  * Cached per request, because the page and its metadata both need it.
  */
 export const getProduct = cache(
@@ -137,6 +184,24 @@ export const getProduct = cache(
       .orderBy(asc(prints.createdAt), asc(prints.id))
       .all();
 
+    const usages: ComponentUsageDetails[] = db
+      .select({
+        id: componentUsages.id,
+        quantity: componentUsages.quantity,
+        unit: componentUsages.unit,
+        unitPrice: componentUsages.unitPrice,
+        cost: componentUsages.cost,
+        component: { name: components.name, imageKey: components.imageKey },
+      })
+      .from(componentUsages)
+      .innerJoin(components, eq(componentUsages.componentId, components.id))
+      .where(eq(componentUsages.productId, product.id))
+      .orderBy(asc(componentUsages.createdAt), asc(componentUsages.id))
+      .all();
+
+    const printsCost = sumCosts(rows.map(({ cost }) => cost));
+    const componentsCost = sumCosts(usages.map(({ cost }) => cost));
+
     // Weight and duration are stored per piece; the stored cost covers all pieces.
     let filamentUsed = 0;
     let duration = 0;
@@ -158,7 +223,10 @@ export const getProduct = cache(
             }
           : null,
       prints: rows,
-      cost: sumCosts(rows.map(({ cost }) => cost)),
+      componentUsages: usages,
+      printsCost,
+      componentsCost,
+      cost: sumCosts([printsCost, componentsCost]),
       filamentUsed,
       duration,
     };

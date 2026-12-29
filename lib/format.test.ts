@@ -6,6 +6,8 @@ import {
   formatLength,
   formatMaterial,
   formatPrintCount,
+  formatProductCount,
+  formatQuantity,
   formatUnitPrice,
   formatWeight,
 } from "./format";
@@ -94,5 +96,27 @@ describe("formatUnitPrice", () => {
     [219, "pcs", "2,19 zł/szt."],
   ] as const)("formats %d grosze per %s as %j", (price, unit, expected) => {
     expect(formatUnitPrice(price, unit)).toBe(expected);
+  });
+});
+
+describe("formatQuantity", () => {
+  it.each([
+    [2.5, "m", "2,5 m"],
+    [3, "pcs", "3 szt."],
+    [12345, "g", "12\u00a0345 g"],
+  ] as const)("formats %d of %s as %j", (quantity, unit, expected) => {
+    expect(formatQuantity(quantity, unit)).toBe(expected);
+  });
+});
+
+describe("formatProductCount", () => {
+  it.each([
+    [0, "0 produktów"],
+    [1, "1 produkt"],
+    [2, "2 produkty"],
+    [5, "5 produktów"],
+    [22, "22 produkty"],
+  ])("formats %d as %j", (count, expected) => {
+    expect(formatProductCount(count)).toBe(expected);
   });
 });

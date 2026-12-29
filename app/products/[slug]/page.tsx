@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
+import { cn } from "cn";
+import { ComponentUsageCard } from "@/components/component-usage-card";
+import { AddComponentUsageDialog } from "@/components/component-usage-dialog";
 import { DeleteProductDialog } from "@/components/delete-product-dialog";
 import { PrintCard } from "@/components/print-card";
 import { AddPrintDialog } from "@/components/print-dialog";
@@ -13,6 +16,7 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from "@/components/ui/empty";
+import { listSelectableComponents } from "@/lib/components";
 import { listSelectableFilaments } from "@/lib/filaments";
 import { formatDuration, formatWeight } from "@/lib/format";
 import { formatPrice } from "@/lib/pricing";
@@ -34,9 +38,13 @@ export default async function ProductPage({
   const { slug } = await params;
   const product = await getProduct(slug);
   if (!product) notFound();
-  const filaments = await listSelectableFilaments();
+  const [filaments, components] = await Promise.all([
+    listSelectableFilaments(),
+    listSelectableComponents(),
+  ]);
   // Unique, as Next.js may keep other Product pages hidden in the document.
   const addPrintId = `add-print-${product.id}`;
+  const addComponentUsageId = `add-component-usage-${product.id}`;
 
   return (
     <div className="grid content-start gap-6 p-4 md:p-6 lg:grid-cols-2">
@@ -85,7 +93,19 @@ export default async function ProductPage({
             Podsumowanie
           </h2>
           <dl className="flex flex-col gap-3 text-sm">
-            <SummaryRow label="Koszt" value={formatPrice(product.cost)} />
+            <SummaryRow
+              label="Wydruki"
+              value={formatPrice(product.printsCost)}
+            />
+            <SummaryRow
+              label="Komponenty"
+              value={formatPrice(product.componentsCost)}
+            />
+            <SummaryRow
+              label="Koszt produktu"
+              value={formatPrice(product.cost)}
+              total
+            />
             <SummaryRow
               label="Zużyty filament"
               value={formatWeight(product.filamentUsed)}
@@ -143,15 +163,80 @@ export default async function ProductPage({
           </ul>
         )}
       </section>
+      <section
+        aria-labelledby="components-heading"
+        className="flex flex-col gap-4 lg:col-span-2"
+      >
+        <div className="flex items-center justify-between gap-4">
+          <h2 id="components-heading" className="text-lg font-semibold">
+            Komponenty
+          </h2>
+          <AddComponentUsageDialog
+            id={addComponentUsageId}
+            productId={product.id}
+            components={components}
+          />
+        </div>
+        {product.componentUsages.length === 0 ? (
+          <Empty className="border">
+            <EmptyHeader>
+              <EmptyTitle>Brak komponentów</EmptyTitle>
+              <EmptyDescription>
+                Tutaj pojawią się taśmy LED, zasilacze i inne komponenty użyte w
+                tym produkcie wraz z kosztami.
+              </EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent>
+              <AddComponentUsageDialog
+                productId={product.id}
+                components={components}
+                // The first Component Usage replaces the empty state.
+                focusAfterRemoval={addComponentUsageId}
+              />
+            </EmptyContent>
+          </Empty>
+        ) : (
+          <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {product.componentUsages.map((usage) => (
+              <li key={usage.id}>
+                <ComponentUsageCard
+                  usage={usage}
+                  focusAfterRemoval={addComponentUsageId}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }
 
-function SummaryRow({ label, value }: { label: string; value: string }) {
+function SummaryRow({
+  label,
+  value,
+  total = false,
+}: {
+  label: string;
+  value: string;
+  /** Sets the row apart as the sum of the ones above it. */
+  total?: boolean;
+}) {
   return (
-    <div className="flex items-baseline justify-between gap-4">
-      <dt className="text-muted-foreground">{label}</dt>
-      <dd className="font-medium tabular-nums">{value}</dd>
+    <div
+      className={cn(
+        "flex items-baseline justify-between gap-4",
+        total && "border-t pt-3 text-base"
+      )}
+    >
+      <dt className={total ? "font-medium" : "text-muted-foreground"}>
+        {label}
+      </dt>
+      <dd
+        className={cn("tabular-nums", total ? "font-semibold" : "font-medium")}
+      >
+        {value}
+      </dd>
     </div>
   );
 }
