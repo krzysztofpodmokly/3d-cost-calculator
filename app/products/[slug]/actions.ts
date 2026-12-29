@@ -21,6 +21,8 @@ import {
   calculatePrintCost,
   invalidFilamentPriceMessage,
   parseFilamentPrice,
+  pricePerKilogram,
+  type FilamentPrice,
 } from "@/lib/pricing";
 import {
   costTooLargeMessage,
@@ -219,7 +221,7 @@ function insertPrint({
       .values({
         ...print,
         ...snapshot,
-        cost: costOf({ ...print, ...snapshot }),
+        cost: storableCost({ ...print, ...snapshot }),
       })
       .run();
   });
@@ -254,7 +256,7 @@ function updatePrintRow(
       .set({
         ...changes,
         ...snapshot,
-        cost: costOf({ ...changes, ...snapshot }),
+        cost: storableCost({ ...changes, ...snapshot }),
       })
       .where(eq(prints.id, id))
       .run();
@@ -262,7 +264,7 @@ function updatePrintRow(
   });
 }
 
-type PriceSnapshot = Pick<Print, "price" | "priceBasis" | "priceOverridden">;
+type PriceSnapshot = FilamentPrice & Pick<Print, "priceOverridden">;
 
 /**
  * The Price Snapshot to save: the Price Override, or else the Catalog Price. An
@@ -288,11 +290,11 @@ function priceSnapshot(
   });
   return pricePerKg === undefined
     ? { ...catalog, priceOverridden: false }
-    : { price: pricePerKg, priceBasis: 1000, priceOverridden: true };
+    : { ...pricePerKilogram(pricePerKg), priceOverridden: true };
 }
 
 /** The Print Cost, unless it is too large to store exactly. */
-function costOf(print: Parameters<typeof calculatePrintCost>[0]): number {
+function storableCost(print: Parameters<typeof calculatePrintCost>[0]): number {
   const cost = calculatePrintCost(print);
   if (!Number.isSafeInteger(cost)) throw new CostTooLargeError();
   return cost;
@@ -303,7 +305,7 @@ function catalogSnapshot(
   tx: Transaction,
   filamentId: number,
   { allowArchived }: { allowArchived: boolean }
-): Pick<PriceSnapshot, "price" | "priceBasis"> {
+): FilamentPrice {
   const snapshot = tx
     .select({ price: filaments.spoolPrice, priceBasis: filaments.spoolWeight })
     .from(filaments)

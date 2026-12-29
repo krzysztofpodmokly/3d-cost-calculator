@@ -33,6 +33,14 @@ export function parseFilamentPrice(input: string): number | null {
   return price !== null && price <= maxFilamentPrice ? price : null;
 }
 
+/** What filament costs: `price` grosze for `priceBasis` grams. */
+export type FilamentPrice = { price: number; priceBasis: number };
+
+/** The filament price that a Price Override in grosze per kilogram stands for. */
+export function pricePerKilogram(price: number): FilamentPrice {
+  return { price, priceBasis: 1000 };
+}
+
 const priceFormatter = new Intl.NumberFormat("pl-PL", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
@@ -80,12 +88,7 @@ export function calculatePrintCost({
   quantity,
   price,
   priceBasis,
-}: {
-  filamentUsed: number;
-  quantity: number;
-  price: number;
-  priceBasis: number;
-}): number {
+}: FilamentPrice & { filamentUsed: number; quantity: number }): number {
   assertPositive(filamentUsed, "filamentUsed");
   assertPositiveInteger(quantity, "quantity");
   const exact = filamentUsed * quantity * pricePerGram(price, priceBasis);

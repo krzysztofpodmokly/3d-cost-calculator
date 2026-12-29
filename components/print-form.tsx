@@ -27,7 +27,9 @@ import {
   formatPrice,
   formatPricePerKilogram,
   parseFilamentPrice,
+  pricePerKilogram,
   toPriceInput,
+  type FilamentPrice,
 } from "@/lib/pricing";
 import type { PrintDetails } from "@/lib/products";
 import {
@@ -82,9 +84,7 @@ export function PrintForm({
     priceBasis: filament.spoolWeight,
   };
   const overridePrice =
-    enteredPrice === null
-      ? undefined
-      : { price: enteredPrice, priceBasis: 1000 };
+    enteredPrice === null ? undefined : pricePerKilogram(enteredPrice);
 
   return (
     <DialogForm action={action} failedMessage={saveFailedMessage}>
@@ -314,7 +314,7 @@ function LiveCost({
   savedCost,
 }: {
   /** Undefined until a Filament is chosen or a valid Price Override entered. */
-  price?: Pick<PrintDetails, "price" | "priceBasis">;
+  price?: FilamentPrice;
   /** Null while the entered value is invalid, like the weight. */
   quantity: number | null;
   filamentUsed: number | null;
