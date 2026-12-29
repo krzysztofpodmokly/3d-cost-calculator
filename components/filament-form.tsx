@@ -16,12 +16,15 @@ import {
 import type { Filament } from "@/db/schema";
 import {
   parseColorHex,
-  parseSpoolPrice,
   saveFailedMessage,
   type FilamentFormState,
 } from "@/lib/filament-form";
 import { materialNames } from "@/lib/format";
-import { formatPricePerKilogram, toPriceInput } from "@/lib/pricing";
+import {
+  formatPricePerKilogram,
+  parseFilamentPrice,
+  toPriceInput,
+} from "@/lib/pricing";
 import { parseWeight, toWeightInput } from "@/lib/weight";
 
 export type FilamentValues = Pick<
@@ -54,7 +57,7 @@ export function FilamentForm({
   );
 
   const weight = parseWeight(spoolWeight);
-  const price = parseSpoolPrice(spoolPrice);
+  const price = parseFilamentPrice(spoolPrice);
 
   return (
     <DialogForm action={action} failedMessage={saveFailedMessage}>

@@ -4,13 +4,8 @@ import { cache } from "react";
 import { asc, desc, eq } from "drizzle-orm";
 import { connection } from "next/server";
 import { getDb } from "@/db";
-import {
-  filaments,
-  prints,
-  products,
-  type Filament,
-  type Print,
-} from "@/db/schema";
+import { filaments, prints, products, type Print } from "@/db/schema";
+import { selectableColumns, type SelectableFilament } from "@/lib/filaments";
 import { sumCosts } from "@/lib/pricing";
 
 export type ProductListItem = {
@@ -68,12 +63,11 @@ export type PrintDetails = Pick<
   | "notes"
   | "price"
   | "priceBasis"
+  | "priceOverridden"
   | "cost"
 > & {
-  filament: Pick<
-    Filament,
-    "id" | "manufacturer" | "name" | "colorName" | "colorHex"
-  >;
+  /** With its current Catalog Price, not the one the Print was costed with. */
+  filament: SelectableFilament;
 };
 
 export type ProductDetails = {
@@ -123,14 +117,9 @@ export const getProduct = cache(
         notes: prints.notes,
         price: prints.price,
         priceBasis: prints.priceBasis,
+        priceOverridden: prints.priceOverridden,
         cost: prints.cost,
-        filament: {
-          id: filaments.id,
-          manufacturer: filaments.manufacturer,
-          name: filaments.name,
-          colorName: filaments.colorName,
-          colorHex: filaments.colorHex,
-        },
+        filament: selectableColumns,
       })
       .from(prints)
       .innerJoin(filaments, eq(prints.filamentId, filaments.id))

@@ -84,6 +84,12 @@ function printForm(
   return formData;
 }
 
+const costTooLarge =
+  "Koszt wydruku jest zbyt duży, aby go zapisać. Zmniejsz wagę, ilość lub cenę filamentu.";
+const pricePerKgError = [
+  "Podaj cenę od 0 do 9 999,99 zł, najwyżej 2 miejsca po przecinku.",
+];
+
 const readPrints = () => testDb.select().from(prints).all();
 
 async function expectNothingStored() {
@@ -152,6 +158,76 @@ describe("createPrint", () => {
         priceOverridden: false,
       },
     ]);
+  });
+
+  it("costs a Print with a Price Override from the entered price per kg", async () => {
+    const product = addProduct();
+    const filament = addFilament({ spoolWeight: 750, spoolPrice: 7900 });
+
+    expect(
+      await createPrint(
+        product.id,
+        printForm(filament.id, {
+          quantity: "4",
+          filamentUsed: "42",
+          priceOverride: "on",
+          pricePerKg: "59,90",
+        })
+      )
+    ).toEqual({ saved: true });
+
+    // 4 × 42 × 5990 / 1000 = 1006.32
+    expect(readPrints()).toMatchObject([
+      { price: 5990, priceBasis: 1000, cost: 1006, priceOverridden: true },
+    ]);
+  });
+
+  it("accepts a Price Override of 0", async () => {
+    const product = addProduct();
+
+    await createPrint(
+      product.id,
+      printForm(addFilament().id, { priceOverride: "on", pricePerKg: "0" })
+    );
+
+    expect(readPrints()).toMatchObject([
+      { price: 0, priceBasis: 1000, cost: 0, priceOverridden: true },
+    ]);
+  });
+
+  it.each(["1", "abc"])(
+    "ignores the price %j sent while the Price Override is off",
+    async (pricePerKg) => {
+      const product = addProduct();
+
+      expect(
+        await createPrint(
+          product.id,
+          printForm(addFilament().id, { pricePerKg })
+        )
+      ).toEqual({ saved: true });
+
+      expect(readPrints()).toMatchObject([
+        { price: 8900, priceBasis: 1000, cost: 377, priceOverridden: false },
+      ]);
+    }
+  );
+
+  it("rejects a cost too large to store exactly", async () => {
+    const product = addProduct();
+    const filament = addFilament({ spoolWeight: 0.01, spoolPrice: 999_999 });
+
+    expect(
+      await createPrint(
+        product.id,
+        printForm(filament.id, {
+          quantity: "999999",
+          filamentUsed: "999999,99",
+        })
+      )
+    ).toEqual({ formError: costTooLarge });
+
+    await expectNothingStored();
   });
 
   it("stores blank notes as null", async () => {
@@ -226,6 +302,15 @@ describe("createPrint", () => {
       { printedAt: "2026-12-29" },
       { printedAt: ["Data druku nie może być z przyszłości."] },
     ],
+    ...[null, "", "abc", "-1", "59,999", "10000"].map(
+      (
+        pricePerKg
+      ): [string, Record<string, string | null>, Record<string, string[]>] => [
+        `the Price Override ${JSON.stringify(pricePerKg)}`,
+        { priceOverride: "on", pricePerKg },
+        { pricePerKg: pricePerKgError },
+      ]
+    ),
     [
       "several invalid fields",
       { name: "", hours: "", minutes: "", quantity: "" },
@@ -415,6 +500,149 @@ describe("updatePrint", () => {
     expect(await readdir(directory)).toEqual([print.imageKey]);
   });
 
+  /** Adds a Print of 42.37 g with a Price Override of 60 zł per kg. */
+  async function addOverriddenPrint() {
+    const product = addProduct();
+    const filament = addFilament();
+    await createPrint(
+      product.id,
+      printForm(filament.id, { priceOverride: "on", pricePerKg: "60" })
+    );
+    return readPrints()[0];
+  }
+
+  it("adds a Price Override", async () => {
+    const print = await addPrint();
+
+    expect(
+      await updatePrint(
+        print.id,
+        printForm(print.filamentId, {
+          image: noImage,
+          priceOverride: "on",
+          pricePerKg: "59,90",
+        })
+      )
+    ).toEqual({ saved: true });
+
+    // 42.37 × 5990 / 1000 = 253.7963
+    expect(readPrints()).toMatchObject([
+      { price: 5990, priceBasis: 1000, cost: 254, priceOverridden: true },
+    ]);
+  });
+
+  it("keeps the Price Override when the Filament, weight, and Quantity change", async () => {
+    const print = await addOverriddenPrint();
+    const other = addFilament({ spoolWeight: 750, spoolPrice: 7900 });
+
+    expect(
+      await updatePrint(
+        print.id,
+        printForm(other.id, {
+          image: noImage,
+          quantity: "4",
+          filamentUsed: "42",
+          priceOverride: "on",
+          pricePerKg: "60,00",
+        })
+      )
+    ).toEqual({ saved: true });
+
+    // 4 × 42 × 6000 / 1000 = 1008
+    expect(readPrints()).toMatchObject([
+      {
+        filamentId: other.id,
+        price: 6000,
+        priceBasis: 1000,
+        cost: 1008,
+        priceOverridden: true,
+      },
+    ]);
+  });
+
+  it.each([null, new Date()])(
+    "takes the current Catalog Price when the Price Override is removed (Filament archived: %s)",
+    async (archivedAt) => {
+      const print = await addOverriddenPrint();
+      testDb
+        .update(filaments)
+        .set({ spoolWeight: 750, spoolPrice: 7900, archivedAt })
+        .run();
+
+      expect(
+        await updatePrint(
+          print.id,
+          printForm(print.filamentId, { image: noImage, pricePerKg: "60" })
+        )
+      ).toEqual({ saved: true });
+
+      // 42.37 × 7900 / 750 = 446.297…
+      expect(readPrints()).toMatchObject([
+        { price: 7900, priceBasis: 750, cost: 446, priceOverridden: false },
+      ]);
+    }
+  );
+
+  it("takes the other Filament's price when the Price Override is removed with a Filament change", async () => {
+    const print = await addOverriddenPrint();
+    const other = addFilament({ spoolWeight: 750, spoolPrice: 7900 });
+
+    await updatePrint(print.id, printForm(other.id, { image: noImage }));
+
+    expect(readPrints()).toMatchObject([
+      {
+        filamentId: other.id,
+        price: 7900,
+        priceBasis: 750,
+        cost: 446,
+        priceOverridden: false,
+      },
+    ]);
+  });
+
+  it("accepts a Price Override for the Print's own Archived Filament, but no other", async () => {
+    const print = await addPrint();
+    const other = addFilament();
+    testDb.update(filaments).set({ archivedAt: new Date() }).run();
+    const override = {
+      image: noImage,
+      priceOverride: "on",
+      pricePerKg: "60",
+    };
+
+    expect(await updatePrint(print.id, printForm(other.id, override))).toEqual({
+      fieldErrors: {
+        filamentId: ["Ten filament nie jest już dostępny. Wybierz inny."],
+      },
+    });
+    expect(readPrints()).toEqual([print]);
+
+    expect(
+      await updatePrint(print.id, printForm(print.filamentId, override))
+    ).toEqual({ saved: true });
+    expect(readPrints()).toMatchObject([
+      { price: 6000, priceBasis: 1000, priceOverridden: true },
+    ]);
+  });
+
+  it("rejects a cost too large to store exactly and changes nothing", async () => {
+    const print = await addPrint();
+    const other = addFilament({ spoolWeight: 0.01, spoolPrice: 999_999 });
+
+    expect(
+      await updatePrint(
+        print.id,
+        printForm(other.id, {
+          quantity: "999999",
+          filamentUsed: "999999,99",
+        })
+      )
+    ).toEqual({ formError: costTooLarge });
+
+    expect(readPrints()).toEqual([print]);
+    expect(await readdir(directory)).toEqual([print.imageKey]);
+  });
+
   it("replaces the image and deletes the old file", async () => {
     const print = await addPrint();
 
@@ -460,6 +688,11 @@ describe("updatePrint", () => {
       "zero Quantity",
       { quantity: "0" },
       { quantity: ["Podaj liczbę całkowitą od 1 do 999 999."] },
+    ],
+    [
+      "a malformed Price Override",
+      { priceOverride: "on", pricePerKg: "abc" },
+      { pricePerKg: pricePerKgError },
     ],
   ])("rejects %s and changes nothing", async (_case, changes, fieldErrors) => {
     const print = await addPrint();

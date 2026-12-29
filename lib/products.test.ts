@@ -184,6 +184,7 @@ describe("getProduct", () => {
       notes: "Dysza 0,6",
       price: 7900,
       priceBasis: 750,
+      priceOverridden: true,
       cost: 1785,
     };
     const { id } = testDb
@@ -202,6 +203,8 @@ describe("getProduct", () => {
           name: "PLA",
           colorName: "White",
           colorHex: null,
+          spoolWeight: 1000,
+          spoolPrice: 8900,
         },
       },
     ]);
@@ -253,6 +256,14 @@ describe("getProduct", () => {
 
     expect(changes).toBe(1);
     expect(before).toMatchObject({ cost: 1885 });
-    expect(await getProduct("cafe")).toEqual(before);
+    const after = await getProduct("cafe");
+    expect(after?.cost).toBe(1885);
+    const snapshots = (product: typeof after) =>
+      product?.prints.map(({ price, priceBasis, cost }) => ({
+        price,
+        priceBasis,
+        cost,
+      }));
+    expect(snapshots(after)).toEqual(snapshots(before));
   });
 });

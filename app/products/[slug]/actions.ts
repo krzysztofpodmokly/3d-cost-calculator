@@ -4,15 +4,28 @@ import { revalidatePath } from "next/cache";
 import { and, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { getDb, type Transaction } from "@/db";
-import { filaments, prints, products, type NewPrint } from "@/db/schema";
+import {
+  filaments,
+  prints,
+  products,
+  type NewPrint,
+  type Print,
+} from "@/db/schema";
 import {
   deleteUnusedFiles,
   imageSchema,
   replacementImageSchema,
   withStoredImage,
 } from "@/lib/image-upload";
-import { calculatePrintCost } from "@/lib/pricing";
 import {
+  calculatePrintCost,
+  invalidFilamentPriceMessage,
+  parseFilamentPrice,
+  pricePerKilogram,
+  type FilamentPrice,
+} from "@/lib/pricing";
+import {
+  costTooLargeMessage,
   deleteFailedMessage,
   parseDate,
   parseDuration,
@@ -35,6 +48,8 @@ const printSchema = z.object({
     .string(filamentRequired)
     .regex(/^\d+$/, filamentRequired)
     .transform(Number),
+  // Undefined without a Price Override, null when malformed.
+  pricePerKg: z.number(invalidFilamentPriceMessage).optional(),
   quantity: z.number("Podaj liczbę całkowitą od 1 do 999 999."),
   filamentUsed: z.number(invalidWeightMessage),
   duration: z.number(
@@ -56,14 +71,18 @@ const editedPrintSchema = printSchema.extend({
   image: replacementImageSchema(imageRequired),
 });
 
-/** The columns of a Print entered in the form. */
+/** What the form enters for a Print; `pricePerKg` is its Price Override. */
 type PrintInput = Omit<z.output<typeof printSchema>, "image">;
 
 class ProductNotFoundError extends Error {}
 class PrintNotFoundError extends Error {}
 class FilamentUnavailableError extends Error {}
+class CostTooLargeError extends Error {}
 
-/** Adds a Print to a Product, costed from its Filament's current Catalog Price. */
+/**
+ * Adds a Print to a Product, costed from its Filament's current Catalog Price or
+ * a Price Override.
+ */
 export async function createPrint(
   productId: number,
   formData: FormData
@@ -88,7 +107,7 @@ export async function createPrint(
 
 /**
  * Updates a Print, keeping its image when none was chosen. The cost follows the
- * Print's own Price Snapshot unless its Filament changes.
+ * Print's own Price Snapshot unless its Filament or Price Override changes.
  */
 export async function updatePrint(
   id: number,
@@ -153,6 +172,9 @@ function saveError(error: unknown): PrintFormState {
       },
     };
   }
+  if (error instanceof CostTooLargeError) {
+    return { formError: costTooLargeMessage };
+  }
   console.error("Saving a Print failed", error);
   return { formError: saveFailedMessage };
 }
@@ -170,6 +192,9 @@ function readForm(formData: FormData) {
     name: formData.get("name"),
     image: formData.get("image"),
     filamentId: formData.get("filamentId"),
+    pricePerKg: formData.has("priceOverride")
+      ? parseFilamentPrice(text("pricePerKg"))
+      : undefined,
     quantity: parseQuantity(text("quantity")),
     filamentUsed: parseWeight(text("filamentUsed")),
     duration: parseDuration(text("hours"), text("minutes")),
@@ -178,10 +203,11 @@ function readForm(formData: FormData) {
   };
 }
 
-/** Inserts a Print with the Price Snapshot and cost taken from its Filament. */
-function insertPrint(
-  print: PrintInput & Pick<NewPrint, "productId" | "imageKey">
-): void {
+/** Inserts a Print with its Price Snapshot and cost. */
+function insertPrint({
+  pricePerKg,
+  ...print
+}: PrintInput & Pick<NewPrint, "productId" | "imageKey">): void {
   getDb().transaction((tx) => {
     const product = tx
       .select({ id: products.id })
@@ -190,21 +216,21 @@ function insertPrint(
       .get();
     if (!product) throw new ProductNotFoundError();
 
-    const snapshot = catalogSnapshot(tx, print.filamentId);
+    const snapshot = priceSnapshot(tx, print.filamentId, pricePerKg);
     tx.insert(prints)
       .values({
         ...print,
         ...snapshot,
-        cost: calculatePrintCost({ ...print, ...snapshot }),
+        cost: storableCost({ ...print, ...snapshot }),
       })
       .run();
   });
 }
 
-/** Updates a Print, with a new Price Snapshot only when its Filament changed. */
+/** Updates a Print, with a new Price Snapshot only when needed. */
 function updatePrintRow(
   id: number,
-  changes: PrintInput & { imageKey?: string }
+  { pricePerKg, ...changes }: PrintInput & { imageKey?: string }
 ): { imageKey: string } {
   return getDb().transaction((tx) => {
     const previous = tx
@@ -213,22 +239,24 @@ function updatePrintRow(
         imageKey: prints.imageKey,
         price: prints.price,
         priceBasis: prints.priceBasis,
+        priceOverridden: prints.priceOverridden,
       })
       .from(prints)
       .where(eq(prints.id, id))
       .get();
     if (!previous) throw new PrintNotFoundError();
 
-    // The Print's own Filament may have been archived since, so it is not looked up.
-    const snapshot =
-      changes.filamentId === previous.filamentId
-        ? { price: previous.price, priceBasis: previous.priceBasis }
-        : catalogSnapshot(tx, changes.filamentId);
+    const snapshot = priceSnapshot(
+      tx,
+      changes.filamentId,
+      pricePerKg,
+      previous
+    );
     tx.update(prints)
       .set({
         ...changes,
         ...snapshot,
-        cost: calculatePrintCost({ ...changes, ...snapshot }),
+        cost: storableCost({ ...changes, ...snapshot }),
       })
       .where(eq(prints.id, id))
       .run();
@@ -236,15 +264,57 @@ function updatePrintRow(
   });
 }
 
-/** Reads the current Catalog Price of a Filament that is not archived. */
+type PriceSnapshot = FilamentPrice & Pick<Print, "priceOverridden">;
+
+/**
+ * The Price Snapshot to save: the Price Override, or else the Catalog Price. An
+ * edited Print keeps its previous one while it has the same Filament and neither
+ * had nor gets a Price Override.
+ */
+function priceSnapshot(
+  tx: Transaction,
+  filamentId: number,
+  pricePerKg: number | undefined,
+  previous?: PriceSnapshot & Pick<Print, "filamentId">
+): PriceSnapshot {
+  const sameFilament = previous?.filamentId === filamentId;
+  if (sameFilament && pricePerKg === undefined && !previous.priceOverridden) {
+    const { price, priceBasis } = previous;
+    return { price, priceBasis, priceOverridden: false };
+  }
+
+  // Read even with a Price Override, as it rejects an unavailable Filament. The
+  // Print's own Filament stays available after it was archived.
+  const catalog = catalogSnapshot(tx, filamentId, {
+    allowArchived: sameFilament,
+  });
+  return pricePerKg === undefined
+    ? { ...catalog, priceOverridden: false }
+    : { ...pricePerKilogram(pricePerKg), priceOverridden: true };
+}
+
+/** The Print Cost, unless it is too large to store exactly. */
+function storableCost(print: Parameters<typeof calculatePrintCost>[0]): number {
+  const cost = calculatePrintCost(print);
+  if (!Number.isSafeInteger(cost)) throw new CostTooLargeError();
+  return cost;
+}
+
+/** Reads the current Catalog Price of a Filament that may be used. */
 function catalogSnapshot(
   tx: Transaction,
-  filamentId: number
-): { price: number; priceBasis: number } {
+  filamentId: number,
+  { allowArchived }: { allowArchived: boolean }
+): FilamentPrice {
   const snapshot = tx
     .select({ price: filaments.spoolPrice, priceBasis: filaments.spoolWeight })
     .from(filaments)
-    .where(and(eq(filaments.id, filamentId), isNull(filaments.archivedAt)))
+    .where(
+      and(
+        eq(filaments.id, filamentId),
+        allowArchived ? undefined : isNull(filaments.archivedAt)
+      )
+    )
     .get();
   if (!snapshot) throw new FilamentUnavailableError();
   return snapshot;

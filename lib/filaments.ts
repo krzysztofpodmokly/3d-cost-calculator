@@ -13,7 +13,7 @@ const filamentOrder = [
   asc(filaments.id),
 ];
 
-/** A Filament offered for new Prints, with its current Catalog Price. */
+/** What the Print form shows of a Filament, with its current Catalog Price. */
 export type SelectableFilament = Pick<
   Filament,
   | "id"
@@ -25,7 +25,8 @@ export type SelectableFilament = Pick<
   | "spoolPrice"
 >;
 
-const selectableColumns = {
+/** The columns of a `SelectableFilament`. */
+export const selectableColumns = {
   id: filaments.id,
   manufacturer: filaments.manufacturer,
   name: filaments.name,
