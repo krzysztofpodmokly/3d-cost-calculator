@@ -14,8 +14,8 @@ export type ProjectFileFormat = {
   upAxis: "z";
   /** Checks the file type by its first `headSize` bytes and its size in bytes. */
   matches: (head: Uint8Array, size: number) => boolean;
-  /** Imports the preview's loader on demand; null when there is no preview. */
-  importLoader: (() => Promise<ModelLoader>) | null;
+  /** Imports the preview's loader on demand. */
+  importLoader: () => Promise<ModelLoader>;
 };
 
 export const projectFileFormats: readonly ProjectFileFormat[] = [
@@ -36,7 +36,7 @@ export const projectFileFormats: readonly ProjectFileFormat[] = [
     unit: "millimeter",
     upAxis: "z",
     matches: (head, size) => isBinaryStl(head, size) || isTextStl(head),
-    importLoader: null,
+    importLoader: async () => (await import("@/lib/load-stl")).loadStl,
   },
 ];
 
@@ -100,7 +100,7 @@ export function findContentProblem(
 }
 
 /** An 80-byte header, the number of triangles, and 50 bytes for each of them. */
-function isBinaryStl(head: Uint8Array, size: number): boolean {
+export function isBinaryStl(head: Uint8Array, size: number): boolean {
   if (head.byteLength < 84) return false;
   const triangles = new DataView(head.buffer, head.byteOffset).getUint32(
     80,

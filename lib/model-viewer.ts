@@ -281,7 +281,7 @@ function createMaterial(color: Color) {
   return new MeshStandardMaterial({
     color,
     roughness: 0.8,
-    // The loaders provide no normals.
+    // Files may have no normals, or wrong ones.
     flatShading: true,
     // Shows meshes with some triangles facing the wrong way without holes.
     side: DoubleSide,

@@ -93,10 +93,6 @@ export function ProjectFileSection({
         setError(failure);
       } else {
         setAnnouncement("Plik został zapisany.");
-        // Otherwise the preview would open by itself for a later file.
-        if (!projectFileFormatOf(chosen.name)?.importLoader) {
-          setPreviewOpen(false);
-        }
         startRefresh(() => router.refresh());
       }
     } catch {
