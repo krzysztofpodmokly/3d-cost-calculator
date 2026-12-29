@@ -14,6 +14,21 @@ import {
   restoreFailedMessage,
 } from "@/lib/filament-form";
 
+const archive = {
+  action: archiveFilament,
+  failedMessage: archiveFailedMessage,
+  label: "Archiwizuj",
+  pendingLabel: "Archiwizowanie…",
+  Icon: ArchiveIcon,
+};
+const restore = {
+  action: restoreFilament,
+  failedMessage: restoreFailedMessage,
+  label: "Przywróć",
+  pendingLabel: "Przywracanie…",
+  Icon: ArchiveRestoreIcon,
+};
+
 /** Archives a Filament or restores an Archived Filament; a failure shows below. */
 export function ArchiveFilamentButton({
   id,
@@ -24,6 +39,9 @@ export function ArchiveFilamentButton({
   name: string;
   archived: boolean;
 }) {
+  const { action, failedMessage, label, pendingLabel, Icon } = archived
+    ? restore
+    : archive;
   const [error, setError] = useState<string>();
   const [pending, startTransition] = useTransition();
   const moved = useRef(false);
@@ -50,18 +68,14 @@ export function ArchiveFilamentButton({
     setError(undefined);
     startTransition(async () => {
       try {
-        const result = await (archived ? restoreFilament : archiveFilament)(id);
+        const result = await action(id);
         if (result.error) setError(result.error);
         else moved.current = true;
       } catch {
-        setError(archived ? restoreFailedMessage : archiveFailedMessage);
+        setError(failedMessage);
       }
     });
   }
-
-  const Icon = archived ? ArchiveRestoreIcon : ArchiveIcon;
-  const label = archived ? "Przywróć" : "Archiwizuj";
-  const pendingLabel = archived ? "Przywracanie…" : "Archiwizowanie…";
 
   return (
     <>

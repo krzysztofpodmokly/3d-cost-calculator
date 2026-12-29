@@ -524,23 +524,28 @@ describe("archiveFilament and restoreFilament", () => {
   });
 
   it.each([
-    ["archive", archiveFilament, null],
-    ["restore", restoreFilament, new Date(2026, 6, 1)],
+    [
+      "archive",
+      archiveFilament,
+      null,
+      "Nie udało się zarchiwizować filamentu. Spróbuj ponownie.",
+    ],
+    [
+      "restore",
+      restoreFilament,
+      new Date(2026, 6, 1),
+      "Nie udało się przywrócić filamentu. Spróbuj ponownie.",
+    ],
   ])(
     "changes nothing when the database write to %s fails",
-    async (verb, action, archivedAt) => {
+    async (_verb, action, archivedAt, error) => {
       vi.spyOn(console, "error").mockImplementation(() => {});
       const filament = addFilament({ archivedAt });
       testDb.run(
         sql`create trigger fail before update on filaments begin select raise(abort, 'disk full'); end`
       );
 
-      expect(await action(filament.id)).toEqual({
-        error:
-          verb === "archive"
-            ? "Nie udało się zarchiwizować filamentu. Spróbuj ponownie."
-            : "Nie udało się przywrócić filamentu. Spróbuj ponownie.",
-      });
+      expect(await action(filament.id)).toEqual({ error });
 
       expect(readFilaments()).toEqual([filament]);
       expect(revalidated).toEqual([]);
