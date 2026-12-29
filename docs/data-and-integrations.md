@@ -56,8 +56,8 @@ Images and Project Files live on disk; the database keeps only their storage key
 
 Changing or adding a format must touch one place:
 
-- `lib/project-file-formats.ts` lists the supported formats, 3MF and STL: extension, MIME type, content check, unit, and up axis. The file input, upload, validation, and download read from it.
-- The preview is not implemented yet. Each format gets its own three.js loader, imported on demand in the browser. Every loader returns the same kind of object, in millimetres, so the viewer does not know the format.
+- `lib/project-file-formats.ts` lists the supported formats, 3MF and STL: extension, MIME type, content check, unit, and up axis. The file input, upload, validation, download, and preview read from it.
+- Each format names its own preview loader (`importLoader`), imported on demand in the browser, as `lib/load-3mf.ts` is. Every loader returns the same kind of object, in millimetres (`lib/model-loader.ts`), so the viewer (`lib/model-viewer.ts`) does not know the format. STL has no loader yet, so the page offers no preview for it.
 - `products.project_file_format` has no `CHECK` listing the formats, so a new one needs no migration.
 - For glTF, support only the self-contained `.glb`.
 - When a file cannot be previewed, show a message and keep the download working.

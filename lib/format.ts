@@ -9,6 +9,15 @@ export function formatWeight(grams: number): string {
   return `${weightFormatter.format(grams)} g`;
 }
 
+const lengthFormatter = new Intl.NumberFormat("pl-PL", {
+  maximumFractionDigits: 2,
+});
+
+/** Formats a length in millimetres for display, e.g. 42.374 → "42,37 mm". */
+export function formatLength(millimetres: number): string {
+  return `${lengthFormatter.format(millimetres)} mm`;
+}
+
 const fileSizeFormatter = new Intl.NumberFormat("pl-PL", {
   maximumFractionDigits: 1,
 });
