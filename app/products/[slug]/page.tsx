@@ -5,6 +5,7 @@ import { DeleteProductDialog } from "@/components/delete-product-dialog";
 import { PrintCard } from "@/components/print-card";
 import { AddPrintDialog } from "@/components/print-dialog";
 import { EditProductDialog } from "@/components/product-dialog";
+import { ProjectFileSection } from "@/components/project-file-section";
 import {
   Empty,
   EmptyContent,
@@ -95,6 +96,7 @@ export default async function ProductPage({
             />
           </dl>
         </section>
+        <ProjectFileSection productId={product.id} file={product.projectFile} />
       </div>
       <section
         aria-labelledby="prints-heading"

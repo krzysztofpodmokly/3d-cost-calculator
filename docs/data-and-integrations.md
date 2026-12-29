@@ -43,21 +43,21 @@ Handle missing or deleted related records deliberately. Historical cost data mus
 
 Images and Project Files live on disk; the database keeps only their storage keys and metadata.
 
-- All access goes through `lib/storage.ts` (`saveFile`, `openFile`, `deleteFile`, `isStorageKey`), so the backend can change in one place.
+- All access goes through `lib/storage.ts` (`saveFile`, `withStoredFile`, `openFile`, `deleteFile`, `deleteUnusedFiles`, `isStorageKey`), so the backend can change in one place.
 - Files go to `STORAGE_DIR`, defaulting to `storage/` (git-ignored). Back it up together with the database.
 - Keys are random and independent of the Product slug, which changes with the name.
-- Save the file first, then write the row; delete the file when that write fails. When replacing or deleting, change the row first, then delete the old file.
-- Server Actions accept 11 MB (`next.config.ts`), enough for one image of up to 10 MB. Upload Project Files (up to 100 MB) through a Route Handler and stream them into `saveFile`.
+- Save the file first, then write the row; delete the file when that write fails (`withStoredFile`). When replacing or deleting, change the row first, then delete the old file.
+- Server Actions accept 11 MB (`next.config.ts`), enough for one image of up to 10 MB. Project Files (up to 100 MB) go through the Route Handler `/project-files/[productId]`, which streams uploads to disk and serves downloads.
 - `lib/image-formats.ts` lists the accepted image formats, detects them from file content, and sets the size limit. `/images/[key]` serves stored images and nothing else.
-- `lib/image-upload.ts` validates, stores, and cleans up images in Server Actions; `components/image-field.tsx` is the matching form field. Reuse both for every image.
+- `lib/image-upload.ts` validates and stores images in Server Actions; `components/image-field.tsx` is the matching form field. Reuse both for every image.
 - Validate file types by content and sizes on the server, handle upload errors, and show useful thumbnails.
 
 ### Project File formats
 
-Not implemented yet. Changing or adding a format must touch one place:
+Changing or adding a format must touch one place:
 
-- One module lists the supported formats: extension, MIME type, server-side content check, units, and up axis. Upload, validation, and download read from it.
-- Each format has its own three.js loader, imported on demand in the browser. Every loader returns the same kind of object, in millimetres, so the viewer does not know the format.
+- `lib/project-file-formats.ts` lists the supported formats, 3MF and STL: extension, MIME type, content check, unit, and up axis. The file input, upload, validation, and download read from it.
+- The preview is not implemented yet. Each format gets its own three.js loader, imported on demand in the browser. Every loader returns the same kind of object, in millimetres, so the viewer does not know the format.
 - `products.project_file_format` has no `CHECK` listing the formats, so a new one needs no migration.
-- Start with 3MF and STL. For glTF, support only the self-contained `.glb`.
+- For glTF, support only the self-contained `.glb`.
 - When a file cannot be previewed, show a message and keep the download working.

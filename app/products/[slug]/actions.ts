@@ -12,7 +12,6 @@ import {
   type Print,
 } from "@/db/schema";
 import {
-  deleteUnusedFiles,
   imageSchema,
   replacementImageSchema,
   withStoredImage,
@@ -35,6 +34,8 @@ import {
   type PrintFormState,
 } from "@/lib/print-form";
 import { productNotFoundMessage } from "@/lib/product-form";
+import { projectFileDeleteFailedMessage } from "@/lib/project-file-formats";
+import { deleteUnusedFiles } from "@/lib/storage";
 import { invalidWeightMessage, parseWeight } from "@/lib/weight";
 
 const nameRequired = "Podaj nazwę wydruku.";
@@ -157,6 +158,26 @@ export async function deletePrint(id: number): Promise<{ error?: string }> {
   return {};
 }
 
+/**
+ * Deletes a Product's Project File. A file or Product that is already gone
+ * counts as deleted.
+ */
+export async function deleteProjectFile(
+  productId: number
+): Promise<{ error?: string }> {
+  let key: string | null;
+  try {
+    key = clearProjectFile(productId);
+  } catch (error) {
+    console.error("Deleting a Project File failed", error);
+    return { error: projectFileDeleteFailedMessage };
+  }
+  if (key) await deleteUnusedFiles([key]);
+
+  revalidatePath("/products/[slug]", "page");
+  return {};
+}
+
 /** Turns a failed write into errors for the form; unexpected ones are logged. */
 function saveError(error: unknown): PrintFormState {
   if (error instanceof ProductNotFoundError) {
@@ -261,6 +282,29 @@ function updatePrintRow(
       .where(eq(prints.id, id))
       .run();
     return previous;
+  });
+}
+
+/** Empties a Product's Project File columns and returns the key they had. */
+function clearProjectFile(productId: number): string | null {
+  return getDb().transaction((tx) => {
+    const product = tx
+      .select({ key: products.projectFileKey })
+      .from(products)
+      .where(eq(products.id, productId))
+      .get();
+    if (!product?.key) return null;
+
+    tx.update(products)
+      .set({
+        projectFileKey: null,
+        projectFileName: null,
+        projectFileFormat: null,
+        projectFileSize: null,
+      })
+      .where(eq(products.id, productId))
+      .run();
+    return product.key;
   });
 }
 

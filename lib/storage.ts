@@ -5,8 +5,7 @@
 // runs this module outside Next.js.
 
 import { randomUUID } from "node:crypto";
-import { createReadStream } from "node:fs";
-import { mkdir, open, rename, rm, stat } from "node:fs/promises";
+import { mkdir, open, rename, rm } from "node:fs/promises";
 import path from "node:path";
 import type { Readable } from "node:stream";
 
@@ -52,14 +51,36 @@ export async function saveFile(
   }
 }
 
+/** Stores a file, then writes its row; a failed write deletes the file. */
+export async function withStoredFile<T>(
+  content: Parameters<typeof saveFile>[0],
+  extension: string,
+  write: (file: StoredFile) => T
+): Promise<T> {
+  const file = await saveFile(content, extension);
+  try {
+    return write(file);
+  } catch (error) {
+    await deleteUnusedFiles([file.key]);
+    throw error;
+  }
+}
+
 /** Opens a stored file for reading, or returns null when it does not exist. */
 export async function openFile(
   key: string
 ): Promise<{ stream: Readable; size: number } | null> {
   const target = resolveKey(key);
   try {
-    const { size } = await stat(target);
-    return { stream: createReadStream(target), size };
+    // Opened right away, so deleting the file cannot break a started read.
+    const file = await open(target);
+    try {
+      const { size } = await file.stat();
+      return { stream: file.createReadStream(), size };
+    } catch (error) {
+      await file.close();
+      throw error;
+    }
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
     throw error;
@@ -69,6 +90,15 @@ export async function openFile(
 /** Deletes a stored file; a file that is already gone is not an error. */
 export async function deleteFile(key: string): Promise<void> {
   await rm(resolveKey(key), { force: true });
+}
+
+/** Deletes files no row uses any more. Failures are only logged: a leftover file is harmless. */
+export async function deleteUnusedFiles(keys: string[]): Promise<void> {
+  for (const result of await Promise.allSettled(keys.map(deleteFile))) {
+    if (result.status === "rejected") {
+      console.error("Deleting an unused file failed", result.reason);
+    }
+  }
 }
 
 /** Checks the format of a key that comes from outside, such as a URL. */

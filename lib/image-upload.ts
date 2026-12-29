@@ -1,4 +1,4 @@
-// What the Server Actions share for validating, storing, and removing images.
+// What the Server Actions share for validating and storing images.
 
 import "server-only";
 
@@ -8,7 +8,7 @@ import {
   imageTooLargeMessage,
   maxImageSize,
 } from "@/lib/image-formats";
-import { deleteFile, saveFile } from "@/lib/storage";
+import { withStoredFile } from "@/lib/storage";
 
 export type NewImage = z.output<ReturnType<typeof imageSchema>>;
 
@@ -45,24 +45,11 @@ export function replacementImageSchema(requiredMessage: string) {
 }
 
 /** Stores the image, then writes the row; a failed write deletes the image. */
-export async function withStoredImage<T>(
+export function withStoredImage<T>(
   image: NewImage,
   write: (imageKey: string) => T
 ): Promise<T> {
-  const { key } = await saveFile(image.content, image.extension);
-  try {
-    return write(key);
-  } catch (error) {
-    await deleteFile(key);
-    throw error;
-  }
-}
-
-/** Deletes files no row uses any more. Failures are only logged: a leftover file is harmless. */
-export async function deleteUnusedFiles(keys: string[]): Promise<void> {
-  for (const result of await Promise.allSettled(keys.map(deleteFile))) {
-    if (result.status === "rejected") {
-      console.error("Deleting an unused file failed", result.reason);
-    }
-  }
+  return withStoredFile(image.content, image.extension, ({ key }) =>
+    write(key)
+  );
 }

@@ -75,6 +75,8 @@ export type ProductDetails = {
   name: string;
   description: string | null;
   imageKey: string;
+  /** The Project File's original name and its size in bytes. */
+  projectFile: { name: string; size: number } | null;
   /** In the order they were added. */
   prints: PrintDetails[];
   /** Product Cost in grosze. */
@@ -93,17 +95,20 @@ export const getProduct = cache(
   async (slug: string): Promise<ProductDetails | undefined> => {
     await connection();
     const db = getDb();
-    const product = db
+    const row = db
       .select({
         id: products.id,
         name: products.name,
         description: products.description,
         imageKey: products.imageKey,
+        projectFileName: products.projectFileName,
+        projectFileSize: products.projectFileSize,
       })
       .from(products)
       .where(eq(products.slug, slug))
       .get();
-    if (!product) return undefined;
+    if (!row) return undefined;
+    const { projectFileName, projectFileSize, ...product } = row;
 
     const rows: PrintDetails[] = db
       .select({
@@ -137,6 +142,10 @@ export const getProduct = cache(
 
     return {
       ...product,
+      projectFile:
+        projectFileName !== null && projectFileSize !== null
+          ? { name: projectFileName, size: projectFileSize }
+          : null,
       prints: rows,
       cost: sumCosts(rows.map(({ cost }) => cost)),
       filamentUsed,

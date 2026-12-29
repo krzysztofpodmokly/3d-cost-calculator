@@ -74,6 +74,13 @@ describe("openFile", () => {
     expect(await openFile(missingKey)).toBeNull();
   });
 
+  it("still reads the whole file when it is deleted after opening", async () => {
+    const { key } = await saveFile(Buffer.from("model"), "3mf");
+    const file = await openFile(key);
+    await deleteFile(key);
+    expect((await buffer(file!.stream)).toString()).toBe("model");
+  });
+
   it.each(["../data.db", "data.db", "", `../${missingKey}`])(
     "rejects key %j",
     async (key) => {
