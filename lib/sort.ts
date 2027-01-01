@@ -1,0 +1,36 @@
+export type SortDirection = "ascending" | "descending";
+
+/** What a row can be sorted by; null, undefined, and "" count as empty. */
+export type SortValue = string | number | Date | null | undefined;
+
+const textCollator = new Intl.Collator("pl", { numeric: true });
+
+function isEmpty(value: SortValue): value is null | undefined | "" {
+  return value === null || value === undefined || value === "";
+}
+
+function compare(a: NonNullable<SortValue>, b: NonNullable<SortValue>) {
+  if (typeof a === "string" && typeof b === "string") {
+    return textCollator.compare(a, b);
+  }
+  return Number(a) - Number(b);
+}
+
+/**
+ * Returns the rows sorted by the value read from each. Empty values come last
+ * in both directions, and rows with equal values keep their given order.
+ */
+export function sortRows<Row>(
+  rows: readonly Row[],
+  valueOf: (row: Row) => SortValue,
+  direction: SortDirection
+): Row[] {
+  const sign = direction === "ascending" ? 1 : -1;
+  return [...rows].sort((rowA, rowB) => {
+    const a = valueOf(rowA);
+    const b = valueOf(rowB);
+    if (isEmpty(a) || isEmpty(b))
+      return Number(isEmpty(a)) - Number(isEmpty(b));
+    return sign * compare(a, b);
+  });
+}

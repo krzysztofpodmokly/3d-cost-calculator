@@ -6,7 +6,7 @@ Implement in this order unless the user explicitly changes the priorities.
 
 ### 1. Products
 
-- `/products` listing, primarily as image cards
+- `/products` listing as a sortable table
 - create, edit, and delete a Product
 - Product detail page at `/products/[slug]`
 - name, description, required image, creation/update metadata

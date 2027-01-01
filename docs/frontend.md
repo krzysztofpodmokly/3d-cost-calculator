@@ -18,7 +18,8 @@ Planned UI libraries, added with the first task that needs each one: Framer Moti
 
 The application should feel like a professional, practical production tool rather than a flashy marketing website.
 
-- Use Product cards with representative images as the primary `/products` view.
+- `/products` is a table with one row per Product: thumbnail and name, Product Cost, and number of Print records. The newest come first until the user sorts.
+- Build sortable tables from `components/sortable-table.tsx`, as `components/product-table.tsx` does. Each column declares the value to sort by (a number, date, or text, not its formatted form); `lib/sort.ts` orders the rows.
 - Keep everything about a Product on `/products/[slug]`: totals, the Project File preview and download, a card per Print with its image and all print parameters, and a card per Component Usage. Neither has a page of its own.
 - Use thumbnails for Products, Prints, and Components where they help identify physical items.
 - Make cost breakdowns easy to scan and trace to individual records; mark overridden prices visibly.
@@ -33,4 +34,4 @@ Use Framer Motion for subtle, purposeful transitions where they aid comprehensio
 
 ## URL state
 
-Use Nuqs for state that should be shareable or restorable through the URL: search, filters, sorting, selected view, active tab. Product detail pages live at `/products/[slug]`.
+Use Nuqs for state that should be shareable or restorable through the URL: search, filters, selected view, active tab. Table sorting is local component state instead: it is not in the URL and resets on reload. Product detail pages live at `/products/[slug]`.
