@@ -9,6 +9,7 @@ import {
   componentUsages,
   type Component,
 } from "@/db/schema";
+import { textCollator } from "@/lib/sort";
 
 /** What the Component Usage form offers, with its current Catalog Price. */
 export type SelectableComponent = Pick<
@@ -34,15 +35,12 @@ export type CatalogComponent = SelectableComponent &
     productCount: number;
   };
 
-// SQLite would sort Polish letters after "z" and capitals before the rest.
-const nameCollator = new Intl.Collator("pl", { numeric: true });
-
 /** Orders Components by category, in the order of the fixed list, and name. */
 function byCategoryAndName(a: SelectableComponent, b: SelectableComponent) {
   return (
     componentCategories.indexOf(a.category) -
       componentCategories.indexOf(b.category) ||
-    nameCollator.compare(a.name, b.name)
+    textCollator.compare(a.name, b.name)
   );
 }
 

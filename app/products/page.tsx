@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { AddProductDialog } from "@/components/product-dialog";
-import { ProductCard, ProductCardSkeleton } from "@/components/product-card";
+import { ProductTable, ProductTableSkeleton } from "@/components/product-table";
 import {
   Empty,
   EmptyContent,
@@ -14,8 +14,6 @@ import { listProducts } from "@/lib/products";
 export const metadata: Metadata = {
   title: "Produkty",
 };
-
-const gridClassName = "grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";
 
 export default function ProductsPage() {
   return (
@@ -50,26 +48,14 @@ async function ProductList() {
     );
   }
 
-  return (
-    <ul className={gridClassName}>
-      {products.map((product) => (
-        <li key={product.id}>
-          <ProductCard product={product} />
-        </li>
-      ))}
-    </ul>
-  );
+  return <ProductTable products={products} />;
 }
 
 function ProductListSkeleton() {
   return (
     <div role="status">
       <span className="sr-only">Ładowanie…</span>
-      <div className={gridClassName}>
-        {Array.from({ length: 4 }, (_, index) => (
-          <ProductCardSkeleton key={index} />
-        ))}
-      </div>
+      <ProductTableSkeleton />
     </div>
   );
 }
