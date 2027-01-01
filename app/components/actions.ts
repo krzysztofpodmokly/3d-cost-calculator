@@ -8,10 +8,15 @@ import {
   componentCategories,
   components,
   componentUnits,
+  componentUsages,
   type NewComponent,
 } from "@/db/schema";
 import {
+  archiveFailedMessage,
   componentNotFoundMessage,
+  componentUsedMessage,
+  deleteFailedMessage,
+  restoreFailedMessage,
   saveFailedMessage,
   type ComponentFormState,
 } from "@/lib/component-form";
@@ -46,6 +51,7 @@ const editedComponentSchema = componentSchema.extend({
 });
 
 class ComponentNotFoundError extends Error {}
+class ComponentUsedError extends Error {}
 
 /** Adds a Component to the Catalog, with its price dated now. */
 export async function createComponent(
@@ -117,6 +123,63 @@ export async function updateComponent(
   return { saved: true };
 }
 
+/** Archives a Component, so it is no longer offered for Products. */
+export async function archiveComponent(
+  id: number
+): Promise<{ error?: string }> {
+  return setArchivedAt(id, new Date(), archiveFailedMessage);
+}
+
+/** Restores an Archived Component, so it is offered for Products again. */
+export async function restoreComponent(
+  id: number
+): Promise<{ error?: string }> {
+  return setArchivedAt(id, null, restoreFailedMessage);
+}
+
+/**
+ * Deletes a Component that no Product uses, then its image. One that is already
+ * gone counts as deleted.
+ */
+export async function deleteComponent(id: number): Promise<{ error?: string }> {
+  let imageKey: string | null;
+  try {
+    imageKey = deleteComponentRow(id);
+  } catch (error) {
+    if (error instanceof ComponentUsedError) {
+      return { error: componentUsedMessage };
+    }
+    console.error("Deleting a Component failed", error);
+    return { error: deleteFailedMessage };
+  }
+  if (imageKey) await deleteUnusedFiles([imageKey]);
+
+  refreshComponents();
+  return {};
+}
+
+function setArchivedAt(
+  id: number,
+  archivedAt: Date | null,
+  failedMessage: string
+): { error?: string } {
+  let changes: number;
+  try {
+    ({ changes } = getDb()
+      .update(components)
+      .set({ archivedAt })
+      .where(eq(components.id, id))
+      .run());
+  } catch (error) {
+    console.error("Archiving or restoring a Component failed", error);
+    return { error: failedMessage };
+  }
+  if (changes === 0) return { error: componentNotFoundMessage };
+
+  refreshComponents();
+  return {};
+}
+
 /** Refreshes the Catalog and the Product pages, as every Catalog write does. */
 function refreshComponents() {
   revalidatePath("/components");
@@ -168,5 +231,28 @@ function updateComponentRow(
       .where(eq(components.id, id))
       .run();
     return previous;
+  });
+}
+
+/**
+ * Deletes a Component and returns the key of its image, if any. The foreign key
+ * would also stop deleting a used one.
+ */
+function deleteComponentRow(id: number): string | null {
+  return getDb().transaction((tx) => {
+    const usage = tx
+      .select({ id: componentUsages.id })
+      .from(componentUsages)
+      .where(eq(componentUsages.componentId, id))
+      .limit(1)
+      .get();
+    if (usage) throw new ComponentUsedError();
+
+    const deleted = tx
+      .delete(components)
+      .where(eq(components.id, id))
+      .returning({ imageKey: components.imageKey })
+      .get();
+    return deleted?.imageKey ?? null;
   });
 }

@@ -37,34 +37,64 @@ export default function ComponentsPage() {
 }
 
 async function ComponentCatalog() {
-  const components = await listCatalogComponents();
-
-  if (components.length === 0) {
-    return (
-      <Empty className="border">
-        <EmptyHeader>
-          <EmptyTitle>Brak komponentów</EmptyTitle>
-          <EmptyDescription>
-            Tutaj pojawią się taśmy LED, zasilacze, sterowniki i inne komponenty
-            wraz z cenami.
-          </EmptyDescription>
-        </EmptyHeader>
-        <EmptyContent>
-          {/* The first Component replaces the empty state. */}
-          <AddComponentDialog focusAfterRemoval={addComponentId} />
-        </EmptyContent>
-      </Empty>
-    );
-  }
+  const { active, archived } = await listCatalogComponents();
 
   return (
-    <ul className={gridClassName}>
-      {components.map((component) => (
-        <li key={component.id}>
-          <ComponentCard component={component} />
-        </li>
-      ))}
-    </ul>
+    <>
+      {active.length === 0 ? (
+        <Empty className="border">
+          <EmptyHeader>
+            <EmptyTitle>
+              {archived.length > 0
+                ? "Brak aktywnych komponentów"
+                : "Brak komponentów"}
+            </EmptyTitle>
+            <EmptyDescription>
+              Tutaj pojawią się taśmy LED, zasilacze, sterowniki i inne
+              komponenty wraz z cenami.
+            </EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            {/* The first Component replaces the empty state. */}
+            <AddComponentDialog focusAfterRemoval={addComponentId} />
+          </EmptyContent>
+        </Empty>
+      ) : (
+        <ul className={gridClassName}>
+          {active.map((component) => (
+            <li key={component.id}>
+              <ComponentCard
+                component={component}
+                heading="h2"
+                focusAfterRemoval={addComponentId}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+      {archived.length > 0 && (
+        <section
+          aria-labelledby="archived-heading"
+          className="flex flex-col gap-4"
+        >
+          <h2 id="archived-heading" className="text-lg font-semibold">
+            Zarchiwizowane
+          </h2>
+          <ul className={gridClassName}>
+            {archived.map((component) => (
+              <li key={component.id}>
+                <ComponentCard
+                  component={component}
+                  archived
+                  heading="h3"
+                  focusAfterRemoval={addComponentId}
+                />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
   );
 }
 

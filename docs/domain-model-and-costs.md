@@ -44,7 +44,7 @@ A catalog entry for a non-printed item: LED strip, cable, power supply, Gledopto
 - Categories and units are fixed lists in `db/schema.ts`, backed by constraints. The Catalog lists Components in the order of the categories there, then by name.
 - The unit price is the Catalog Price of one unit in whole grosze; the user converts pack prices.
 - The price-update date is set when a Component is added and when its unit price or unit changes, and at no other time.
-- `archived_at` is reserved for archiving, which is planned; nothing sets it yet.
+- Archive a Component (`archived_at`) to hide it from selection while keeping its history. Hard delete is allowed only for a Component no Product uses, archived or not; the foreign key enforces this. Delete its stored image too, after the database delete succeeds.
 
 ### Component Usage
 
@@ -54,7 +54,6 @@ The record of a Component used in a Product, kept separate from the reusable cat
 - The quantity is above 0: a whole number for pieces (`pcs`), at most 2 decimal places for other units.
 - One Component may appear in a Product more than once, so purchases at different prices stay separate.
 - An Archived Component cannot be added; its existing records can still be edited and deleted.
-- A Component that any Component Usage refers to cannot be deleted; the foreign key enforces this.
 - The Component's name and image are shown as they are in the Catalog now. Only the price, unit, and cost are frozen.
 
 ## Cost calculations
