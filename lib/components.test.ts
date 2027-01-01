@@ -36,6 +36,7 @@ describe("listCatalogComponents", () => {
     const shown = {
       name: "Zasilacz 60 W",
       category: "power_supply",
+      specs: { outputVoltage: 12, power: 60 },
       unit: "pcs",
       unitPrice: 7900,
       priceUpdatedAt: new Date("2026-11-05T12:00:00Z"),

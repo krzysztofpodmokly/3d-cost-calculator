@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { createTestDb, type TestDb } from "@/test/setup";
 import {
@@ -271,6 +271,7 @@ describe("components", () => {
   it("needs only a name, category, unit, and unit price", () => {
     const row = insertComponent();
     expect(row).toMatchObject({
+      specs: null,
       supplier: null,
       url: null,
       imageKey: null,
@@ -288,6 +289,7 @@ describe("components", () => {
   it.each([
     ["an unknown category", { category: "tool" as NewComponent["category"] }],
     ["an unknown unit", { unit: "mm" as NewComponent["unit"] }],
+    ["malformed specs", { specs: sql`'{voltage'` as never }],
     ["a negative unit price", { unitPrice: -1 }],
   ])("rejects %s", (_label, values) => {
     expect(() => insertComponent(values)).toThrow(/CHECK constraint failed/);

@@ -62,7 +62,10 @@ const noImage = new File([], "");
 
 type FormChanges = Record<string, string | File | null>;
 
-/** A valid form without an image; a null value leaves the field out. */
+/**
+ * A valid form of any category without an image; a null value leaves the field
+ * out. Only the fields of the chosen category may be stored.
+ */
 function componentForm(changes: FormChanges = {}) {
   const fields: FormChanges = {
     name: "COB 12 V",
@@ -73,6 +76,11 @@ function componentForm(changes: FormChanges = {}) {
     supplier: "",
     url: "",
     notes: "",
+    voltage: "12",
+    kind: "cob",
+    outputVoltage: "12",
+    power: "60",
+    controlMethod: "wifi",
     ...changes,
   };
   const formData = new FormData();
@@ -86,10 +94,13 @@ const readComponents = () => testDb.select().from(components).all();
 const storedFiles = () => readdir(directory);
 
 const nameError = ["Podaj nazwę komponentu."];
-const categoryError = ["Wybierz kategorię."];
+const categoryError = ["Wybierz typ."];
 const unitError = ["Wybierz jednostkę."];
 const priceError = [
   "Podaj cenę od 0 do 9 999,99 zł, najwyżej 2 miejsca po przecinku.",
+];
+const numberError = [
+  "Podaj liczbę od 0,01 do 999 999,99, najwyżej 2 miejsca po przecinku.",
 ];
 const urlError = ["Podaj pełny adres zaczynający się od http:// lub https://."];
 
@@ -127,6 +138,53 @@ const invalidForms: [string, FormChanges, Record<string, string[]>][] = [
     "a price above the limit",
     { unitPrice: "10000" },
     { unitPrice: priceError },
+  ],
+  [
+    "an LED strip without its required specs",
+    { name: "", voltage: "", kind: null },
+    {
+      name: nameError,
+      voltage: ["Wybierz napięcie."],
+      kind: ["Wybierz rodzaj taśmy."],
+    },
+  ],
+  [
+    "an LED strip with unknown choices",
+    { voltage: "48", kind: "toString", lightColor: "pink" },
+    {
+      voltage: ["Wybierz napięcie."],
+      kind: ["Wybierz rodzaj taśmy."],
+      lightColor: ["Wybierz barwę z listy."],
+    },
+  ],
+  [
+    "an LED strip with malformed numbers",
+    { ledsPerMeter: "0", powerPerMeter: "-5", width: "8 mm" },
+    {
+      ledsPerMeter: numberError,
+      powerPerMeter: numberError,
+      width: numberError,
+    },
+  ],
+  [
+    "a power supply without its required specs",
+    { category: "power_supply", outputVoltage: " ", power: null },
+    { outputVoltage: numberError, power: numberError },
+  ],
+  [
+    "a controller without its required specs",
+    { category: "controller", controlMethod: "", maxCurrent: "abc" },
+    { controlMethod: ["Wybierz sterowanie."], maxCurrent: numberError },
+  ],
+  [
+    "a power supply with zero and negative numbers",
+    { category: "power_supply", outputVoltage: "0", power: "-60" },
+    { outputVoltage: numberError, power: numberError },
+  ],
+  [
+    "a controller with an unknown choice and a zero",
+    { category: "controller", controlMethod: "infrared", maxCurrent: "0" },
+    { controlMethod: ["Wybierz sterowanie."], maxCurrent: numberError },
   ],
   ["a script link", { url: "javascript:alert(1)" }, { url: urlError }],
   ["a link without http", { url: "example.com/cob" }, { url: urlError }],
@@ -192,6 +250,59 @@ describe("createComponent", () => {
     const file = await openFile(component.imageKey!);
     expect(await buffer(file!.stream)).toEqual(png);
     expect(revalidated.sort()).toEqual(["/components", "/products/[slug]"]);
+  });
+
+  it.each<[string, FormChanges, NewComponent["specs"]]>([
+    [
+      "an LED strip",
+      {
+        category: "led_strip",
+        voltage: "24",
+        kind: "neon_flex",
+        ledsPerMeter: "120",
+        lightColor: "rgbw",
+        powerPerMeter: "9,6",
+        width: " 10 ",
+      },
+      {
+        voltage: 24,
+        kind: "neon_flex",
+        ledsPerMeter: 120,
+        lightColor: "rgbw",
+        powerPerMeter: 9.6,
+        width: 10,
+      },
+    ],
+    [
+      "a power supply",
+      { category: "power_supply", power: "62,5", protectionRating: " IP67 " },
+      { outputVoltage: 12, power: 62.5, protectionRating: "IP67" },
+    ],
+    [
+      "a controller",
+      {
+        category: "controller",
+        supplyVoltage: "5–24 V",
+        maxCurrent: "15",
+      },
+      { controlMethod: "wifi", supplyVoltage: "5–24 V", maxCurrent: 15 },
+    ],
+    [
+      "an LED strip with only the required ones",
+      { category: "led_strip", ledsPerMeter: "", lightColor: "", width: " " },
+      { voltage: 12, kind: "cob" },
+    ],
+    ["a cable, which has none", { category: "cable" }, null],
+    ["a connector, which has none", { category: "connector" }, null],
+    ["a mounting part, which has none", { category: "mounting" }, null],
+    ["another Component, which has none", { category: "other" }, null],
+  ])("stores only the specs of %s", async (_case, changes, specs) => {
+    expect(await createComponent(componentForm(changes))).toEqual({
+      saved: true,
+    });
+
+    const { active } = await listCatalogComponents();
+    expect(active.map((component) => component.specs)).toEqual([specs]);
   });
 
   it("stores blank optional fields as null", async () => {
@@ -380,6 +491,42 @@ describe("updateComponent", () => {
     expect(readComponent(id)).toMatchObject({ unit: "pcs", unitPrice: 9900 });
     expect(readUsages()).toEqual([usage]);
   });
+
+  it.each<[string, FormChanges, NewComponent["specs"]]>([
+    ["changed specs", { voltage: "24" }, { voltage: 24, kind: "cob" }],
+    [
+      "those of the new category",
+      { category: "power_supply" },
+      { outputVoltage: 12, power: 60 },
+    ],
+    [
+      "those of a controller",
+      { category: "controller", maxCurrent: "7,5" },
+      { controlMethod: "wifi", maxCurrent: 7.5 },
+    ],
+    ["none for a category without them", { category: "other" }, null],
+  ])(
+    "replaces the specs with %s, leaving price and costs alone",
+    async (_case, changes, specs) => {
+      const { id } = addComponent({
+        specs: { voltage: 12, kind: "cob", width: 8 },
+      });
+      const usage = addUsage(id);
+
+      expect(await updateComponent(id, componentForm(changes))).toEqual({
+        saved: true,
+      });
+
+      const updated = readComponent(id)!;
+      expect(updated.specs).toEqual(specs);
+      expect(updated).toMatchObject({
+        unit: "m",
+        unitPrice: 2490,
+        priceUpdatedAt,
+      });
+      expect(readUsages()).toEqual([usage]);
+    }
+  );
 
   it("keeps an Archived Component archived", async () => {
     const archivedAt = new Date(2026, 6, 1);

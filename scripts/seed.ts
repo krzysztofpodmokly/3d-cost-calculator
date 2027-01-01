@@ -116,6 +116,14 @@ function insertSampleData(
         {
           name: "COB LED strip 12 V, warm white",
           category: "led_strip",
+          specs: {
+            voltage: 12,
+            kind: "cob",
+            ledsPerMeter: 320,
+            lightColor: "warm",
+            powerPerMeter: 10,
+            width: 8,
+          },
           unit: "m",
           unitPrice: 2490,
           supplier: "Botland",
@@ -125,6 +133,7 @@ function insertSampleData(
         {
           name: "Power supply 12 V 60 W",
           category: "power_supply",
+          specs: { outputVoltage: 12, power: 60, protectionRating: "IP20" },
           unit: "pcs",
           unitPrice: 5900,
         },

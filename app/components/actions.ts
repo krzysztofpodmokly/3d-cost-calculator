@@ -9,6 +9,7 @@ import {
   components,
   componentUnits,
   componentUsages,
+  type ComponentCategory,
   type NewComponent,
 } from "@/db/schema";
 import {
@@ -20,6 +21,12 @@ import {
   saveFailedMessage,
   type ComponentFormState,
 } from "@/lib/component-form";
+import {
+  componentSpecFields,
+  type ComponentSpecField,
+  type ComponentSpecs,
+} from "@/lib/component-specs";
+import { parsePositiveDecimal } from "@/lib/decimal-input";
 import { optionalImageSchema, withStoredImage } from "@/lib/image-upload";
 import { invalidPriceMessage, parseEnteredPrice } from "@/lib/pricing";
 import { deleteUnusedFiles } from "@/lib/storage";
@@ -35,7 +42,7 @@ const optionalText = (invalidMessage: string) =>
 
 const componentSchema = z.object({
   name: z.string(nameRequired).trim().min(1, nameRequired),
-  category: z.enum(componentCategories, "Wybierz kategorię."),
+  category: z.enum(componentCategories, "Wybierz typ."),
   unit: z.enum(componentUnits, "Wybierz jednostkę."),
   unitPrice: z.number(invalidPriceMessage),
   image: optionalImageSchema(
@@ -50,6 +57,96 @@ const editedComponentSchema = componentSchema.extend({
   removeImage: z.boolean(),
 });
 
+const invalidNumberMessage =
+  "Podaj liczbę od 0,01 do 999 999,99, najwyżej 2 miejsca po przecinku.";
+
+/** Accepts the text of one field; blank is undefined unless it is required. */
+function specSchema(field: ComponentSpecField) {
+  return z.unknown().transform((input, context) => {
+    const text = typeof input === "string" ? input.trim() : "";
+    if (!text && !field.required) return undefined;
+    const value = text ? parseSpec(field, text) : null;
+    if (value === null) {
+      context.addIssue({
+        code: "custom",
+        message: field.type === "choice" ? field.message : invalidNumberMessage,
+      });
+      return z.NEVER;
+    }
+    return value;
+  });
+}
+
+/** Reads the value of one field, or returns null when it is invalid. */
+function parseSpec(
+  field: ComponentSpecField,
+  text: string
+): string | number | null {
+  switch (field.type) {
+    case "choice":
+      if (!Object.hasOwn(field.options, text)) return null;
+      return field.numeric ? Number(text) : text;
+    case "number":
+      return parsePositiveDecimal(text);
+    case "text":
+      return text;
+  }
+}
+
+/** Reads only the category's own fields, so those of another are never stored. */
+function parseSpecs(
+  category: ComponentCategory,
+  formData: FormData
+): {
+  specs: ComponentSpecs | null;
+  fieldErrors?: ComponentFormState["fieldErrors"];
+} {
+  const fields = componentSpecFields[category];
+  if (fields.length === 0) return { specs: null };
+
+  const parsed = z
+    .object(
+      Object.fromEntries(fields.map((field) => [field.name, specSchema(field)]))
+    )
+    .safeParse(
+      Object.fromEntries(fields.map(({ name }) => [name, formData.get(name)]))
+    );
+  return parsed.success
+    ? { specs: parsed.data }
+    : { specs: null, fieldErrors: z.flattenError(parsed.error).fieldErrors };
+}
+
+/**
+ * Validates the whole form, so that the errors of the common fields and of the
+ * Component Specs are shown together.
+ */
+async function parseForm<Schema extends typeof componentSchema>(
+  schema: Schema,
+  formData: FormData
+): Promise<
+  | { data: z.output<Schema> & { specs: ComponentSpecs | null } }
+  | { fieldErrors: NonNullable<ComponentFormState["fieldErrors"]> }
+> {
+  const parsed = await schema.safeParseAsync(readForm(formData));
+  // Without a valid category there are no Specs to check.
+  const category = componentSchema.shape.category.safeParse(
+    formData.get("category")
+  );
+  const { specs, fieldErrors } = category.success
+    ? parseSpecs(category.data, formData)
+    : { specs: null, fieldErrors: undefined };
+
+  if (!parsed.success || fieldErrors) {
+    return {
+      fieldErrors: {
+        ...(parsed.error && z.flattenError(parsed.error).fieldErrors),
+        ...fieldErrors,
+      },
+    };
+  }
+  return { data: { ...parsed.data, specs } };
+}
+
 class ComponentNotFoundError extends Error {}
 class ComponentUsedError extends Error {}
 
@@ -57,10 +154,8 @@ class ComponentUsedError extends Error {}
 export async function createComponent(
   formData: FormData
 ): Promise<ComponentFormState> {
-  const parsed = await componentSchema.safeParseAsync(readForm(formData));
-  if (!parsed.success) {
-    return { fieldErrors: z.flattenError(parsed.error).fieldErrors };
-  }
+  const parsed = await parseForm(componentSchema, formData);
+  if ("fieldErrors" in parsed) return parsed;
 
   const { image, ...details } = parsed.data;
   try {
@@ -88,13 +183,8 @@ export async function updateComponent(
   id: number,
   formData: FormData
 ): Promise<ComponentFormState> {
-  const parsed = await editedComponentSchema.safeParseAsync({
-    ...readForm(formData),
-    removeImage: formData.has("removeImage"),
-  });
-  if (!parsed.success) {
-    return { fieldErrors: z.flattenError(parsed.error).fieldErrors };
-  }
+  const parsed = await parseForm(editedComponentSchema, formData);
+  if ("fieldErrors" in parsed) return parsed;
 
   const { image, removeImage, ...details } = parsed.data;
   let previous: { imageKey: string | null };
@@ -186,7 +276,7 @@ function refreshComponents() {
   revalidatePath("/products/[slug]", "page");
 }
 
-/** Reads the form's fields; the price is null when its text is invalid. */
+/** Reads the common fields; the price is null when its text is invalid. */
 function readForm(formData: FormData) {
   return {
     name: formData.get("name"),
@@ -194,6 +284,7 @@ function readForm(formData: FormData) {
     unit: formData.get("unit"),
     unitPrice: parseEnteredPrice(String(formData.get("unitPrice") ?? "")),
     image: formData.get("image"),
+    removeImage: formData.has("removeImage"),
     supplier: formData.get("supplier"),
     url: formData.get("url"),
     notes: formData.get("notes"),
@@ -208,6 +299,7 @@ function insertComponent(component: NewComponent): void {
 function updateComponentRow(
   id: number,
   changes: Omit<z.output<typeof componentSchema>, "image"> & {
+    specs: ComponentSpecs | null;
     imageKey?: string | null;
   }
 ): { imageKey: string | null } {

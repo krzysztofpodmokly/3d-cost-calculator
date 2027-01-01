@@ -7,6 +7,7 @@ import {
   sqliteTable,
   text,
 } from "drizzle-orm/sqlite-core";
+import type { ComponentSpecs } from "@/lib/component-specs";
 
 // Units used across the schema (column names carry no unit suffix):
 // - money: integer amount in grosze (1/100 PLN); convert only via lib/pricing.ts
@@ -97,6 +98,8 @@ export const components = sqliteTable(
     id: integer("id").primaryKey({ autoIncrement: true }),
     name: text("name").notNull(),
     category: text("category", { enum: componentCategories }).notNull(),
+    /** Parameters of its category; null for a category without any. */
+    specs: text("specs", { mode: "json" }).$type<ComponentSpecs>(),
     unit: text("unit", { enum: componentUnits }).notNull(),
     /** Current catalog price of one `unit`, in grosze. */
     unitPrice: integer("unit_price").notNull(),
@@ -119,6 +122,10 @@ export const components = sqliteTable(
     check(
       "components_unit_check",
       sql`${table.unit} in (${sqlList(componentUnits)})`
+    ),
+    check(
+      "components_specs_check",
+      sql`${table.specs} is null or json_valid(${table.specs})`
     ),
     check("components_unit_price_check", sql`${table.unitPrice} >= 0`),
   ]
