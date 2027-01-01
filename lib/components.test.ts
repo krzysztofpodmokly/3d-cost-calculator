@@ -46,9 +46,10 @@ describe("listCatalogComponents", () => {
     } as const;
     const { id } = insertComponent(shown);
 
-    expect(await listCatalogComponents()).toEqual([
-      { id, ...shown, productCount: 0 },
-    ]);
+    expect(await listCatalogComponents()).toEqual({
+      active: [{ id, ...shown, productCount: 0 }],
+      archived: [],
+    });
   });
 
   it("counts each Product that uses a Component once", async () => {
@@ -73,7 +74,7 @@ describe("listCatalogComponents", () => {
     addUsages("cafe", 3);
     addUsages("bar", 1);
 
-    expect(await listCatalogComponents()).toMatchObject([
+    expect((await listCatalogComponents()).active).toMatchObject([
       { name: "A", productCount: 2 },
       { name: "B", productCount: 0 },
     ]);
@@ -93,8 +94,8 @@ describe("listCatalogComponents", () => {
     insertComponent({ category: "power_supply", name: "Zasilacz 60 W" });
     insertComponent({ category: "led_strip", name: "Taśma" });
 
-    const list = await listCatalogComponents();
-    expect(list.map(({ name }) => name)).toEqual([
+    const { active } = await listCatalogComponents();
+    expect(active.map(({ name }) => name)).toEqual([
       "Taśma",
       "Zasilacz 60 W",
       "Zasilacz 100 W",
@@ -108,6 +109,19 @@ describe("listCatalogComponents", () => {
       "Wkręt",
       "Klej",
     ]);
+  });
+
+  it("separates Archived Components, both sorted by category and name", async () => {
+    for (const archivedAt of [null, new Date()]) {
+      insertComponent({ category: "other", name: "Klej", archivedAt });
+      insertComponent({ name: "RGB", archivedAt });
+      insertComponent({ name: "COB", archivedAt });
+    }
+
+    const { active, archived } = await listCatalogComponents();
+    for (const list of [active, archived]) {
+      expect(list.map(({ name }) => name)).toEqual(["COB", "RGB", "Klej"]);
+    }
   });
 });
 

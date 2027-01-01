@@ -46,7 +46,7 @@ function byCategoryAndName(a: SelectableComponent, b: SelectableComponent) {
   );
 }
 
-/** Lists the Components offered for Products, leaving out archived ones. */
+/** Lists the Components offered for Products, leaving out Archived Components. */
 export async function listSelectableComponents(): Promise<
   SelectableComponent[]
 > {
@@ -60,10 +60,16 @@ export async function listSelectableComponents(): Promise<
     .sort(byCategoryAndName);
 }
 
-/** Lists all Components by category and name. */
-export async function listCatalogComponents(): Promise<CatalogComponent[]> {
+/**
+ * Lists all Components by category and name, with Archived Components separated
+ * from the others.
+ */
+export async function listCatalogComponents(): Promise<{
+  active: CatalogComponent[];
+  archived: CatalogComponent[];
+}> {
   await connection();
-  return getDb()
+  const rows = getDb()
     .select({
       ...selectableColumns,
       priceUpdatedAt: components.priceUpdatedAt,
@@ -71,6 +77,7 @@ export async function listCatalogComponents(): Promise<CatalogComponent[]> {
       url: components.url,
       imageKey: components.imageKey,
       notes: components.notes,
+      archivedAt: components.archivedAt,
       productCount: countDistinct(componentUsages.productId),
     })
     .from(components)
@@ -79,4 +86,11 @@ export async function listCatalogComponents(): Promise<CatalogComponent[]> {
     .orderBy(asc(components.id))
     .all()
     .sort(byCategoryAndName);
+
+  const active: CatalogComponent[] = [];
+  const archived: CatalogComponent[] = [];
+  for (const { archivedAt, ...component } of rows) {
+    (archivedAt ? archived : active).push(component);
+  }
+  return { active, archived };
 }

@@ -10,10 +10,19 @@ import {
   products,
   type NewComponent,
 } from "@/db/schema";
-import { listCatalogComponents } from "@/lib/components";
+import {
+  listCatalogComponents,
+  listSelectableComponents,
+} from "@/lib/components";
 import { openFile, saveFile } from "@/lib/storage";
 import { createTestDb, type TestDb } from "@/test/setup";
-import { createComponent, updateComponent } from "./actions";
+import {
+  archiveComponent,
+  createComponent,
+  deleteComponent,
+  restoreComponent,
+  updateComponent,
+} from "./actions";
 
 let testDb: TestDb;
 let directory: string;
@@ -166,7 +175,7 @@ describe("createComponent", () => {
       )
     ).toEqual({ saved: true });
 
-    const [component, ...others] = await listCatalogComponents();
+    const [component, ...others] = (await listCatalogComponents()).active;
     expect(others).toEqual([]);
     expect(component).toMatchObject({
       name: "Zasilacz 60 W",
@@ -192,7 +201,7 @@ describe("createComponent", () => {
       )
     ).toEqual({ saved: true });
 
-    expect(await listCatalogComponents()).toMatchObject([
+    expect((await listCatalogComponents()).active).toMatchObject([
       { supplier: null, url: null, notes: null, imageKey: null },
     ]);
     expect(await storedFiles()).toEqual([]);
@@ -207,7 +216,7 @@ describe("createComponent", () => {
       saved: true,
     });
 
-    expect(await listCatalogComponents()).toMatchObject([
+    expect((await listCatalogComponents()).active).toMatchObject([
       { unitPrice: expected },
     ]);
   });
@@ -241,32 +250,55 @@ describe("createComponent", () => {
 
 const priceUpdatedAt = new Date(2026, 5, 1, 12);
 
+/** Adds the Component that `componentForm()` describes, priced in June. */
+function addComponent(values: Partial<NewComponent> = {}) {
+  return testDb
+    .insert(components)
+    .values({
+      name: "COB 12 V",
+      category: "led_strip",
+      unit: "m",
+      unitPrice: 2490,
+      priceUpdatedAt,
+      ...values,
+    })
+    .returning()
+    .get();
+}
+
+/** Like `addComponent`, with a stored image. */
+async function addComponentWithImage(values: Partial<NewComponent> = {}) {
+  const { key } = await saveFile(png, "png");
+  return { ...addComponent({ ...values, imageKey: key }), imageKey: key };
+}
+
+const readComponent = (id: number) =>
+  testDb.select().from(components).where(eq(components.id, id)).get();
+
+/** Records a use of the Component that `addComponent()` adds in a new Product. */
+function addUsage(componentId: number) {
+  const product = testDb
+    .insert(products)
+    .values({ name: "Neon", slug: "neon", imageKey: "neon.png" })
+    .returning()
+    .get();
+  return testDb
+    .insert(componentUsages)
+    .values({
+      productId: product.id,
+      componentId,
+      quantity: 2.5,
+      unit: "m",
+      unitPrice: 2490,
+      cost: 6225,
+    })
+    .returning()
+    .get();
+}
+
+const readUsages = () => testDb.select().from(componentUsages).all();
+
 describe("updateComponent", () => {
-  /** Adds the Component that `componentForm()` describes, priced in June. */
-  function addComponent(values: Partial<NewComponent> = {}) {
-    return testDb
-      .insert(components)
-      .values({
-        name: "COB 12 V",
-        category: "led_strip",
-        unit: "m",
-        unitPrice: 2490,
-        priceUpdatedAt,
-        ...values,
-      })
-      .returning()
-      .get();
-  }
-
-  /** Like `addComponent`, with a stored image. */
-  async function addComponentWithImage() {
-    const { key } = await saveFile(png, "png");
-    return { ...addComponent({ imageKey: key }), imageKey: key };
-  }
-
-  const readComponent = (id: number) =>
-    testDb.select().from(components).where(eq(components.id, id)).get();
-
   it("saves all fields of only that Component and refreshes the pages", async () => {
     const { id } = addComponent();
     const other = addComponent({ name: "RGB 24 V" });
@@ -338,23 +370,7 @@ describe("updateComponent", () => {
 
   it("leaves recorded Component Usages as they are", async () => {
     const { id } = addComponent();
-    const product = testDb
-      .insert(products)
-      .values({ name: "Neon", slug: "neon", imageKey: "neon.png" })
-      .returning()
-      .get();
-    const usage = testDb
-      .insert(componentUsages)
-      .values({
-        productId: product.id,
-        componentId: id,
-        quantity: 2.5,
-        unit: "m",
-        unitPrice: 2490,
-        cost: 6225,
-      })
-      .returning()
-      .get();
+    const usage = addUsage(id);
 
     await updateComponent(
       id,
@@ -362,7 +378,16 @@ describe("updateComponent", () => {
     );
 
     expect(readComponent(id)).toMatchObject({ unit: "pcs", unitPrice: 9900 });
-    expect(testDb.select().from(componentUsages).all()).toEqual([usage]);
+    expect(readUsages()).toEqual([usage]);
+  });
+
+  it("keeps an Archived Component archived", async () => {
+    const archivedAt = new Date(2026, 6, 1);
+    const { id } = addComponent({ archivedAt });
+
+    await updateComponent(id, componentForm({ name: "COB 24 V" }));
+
+    expect(readComponent(id)).toMatchObject({ name: "COB 24 V", archivedAt });
   });
 
   it("clears the supplier, link, and notes", async () => {
@@ -489,5 +514,144 @@ describe("updateComponent", () => {
 
     expect(readComponents()).toEqual([]);
     expect(await storedFiles()).toEqual([]);
+  });
+});
+
+describe("archiveComponent and restoreComponent", () => {
+  const ids = (list: { id: number }[]) => list.map(({ id }) => id);
+
+  it("moves only that Component to the archived ones, and back", async () => {
+    const { id } = addComponent();
+    const other = addComponent({ name: "RGB 24 V" });
+
+    expect(await archiveComponent(id)).toEqual({});
+
+    let catalog = await listCatalogComponents();
+    expect(ids(catalog.active)).toEqual([other.id]);
+    expect(ids(catalog.archived)).toEqual([id]);
+    expect(ids(await listSelectableComponents())).toEqual([other.id]);
+    expect(revalidated.sort()).toEqual(["/components", "/products/[slug]"]);
+
+    revalidated.length = 0;
+    expect(await restoreComponent(id)).toEqual({});
+
+    catalog = await listCatalogComponents();
+    expect(ids(catalog.active)).toEqual([id, other.id]);
+    expect(catalog.archived).toEqual([]);
+    expect(ids(await listSelectableComponents())).toEqual([id, other.id]);
+    expect(revalidated.sort()).toEqual(["/components", "/products/[slug]"]);
+  });
+
+  it("changes no Component Usage and keeps the price, its date, and the image", async () => {
+    const component = await addComponentWithImage();
+    const usage = addUsage(component.id);
+
+    for (const action of [archiveComponent, restoreComponent]) {
+      expect(await action(component.id)).toEqual({});
+
+      expect(readUsages()).toEqual([usage]);
+      expect(readComponents()).toMatchObject([
+        { unitPrice: 2490, priceUpdatedAt, imageKey: component.imageKey },
+      ]);
+      expect(await storedFiles()).toEqual([component.imageKey]);
+    }
+  });
+
+  it.each([
+    ["archiving", archiveComponent],
+    ["restoring", restoreComponent],
+  ])("reports a Component that is gone when %s", async (_case, action) => {
+    expect(await action(1)).toEqual({
+      error: "Ten komponent już nie istnieje.",
+    });
+  });
+
+  it.each([
+    [
+      "archive",
+      archiveComponent,
+      null,
+      "Nie udało się zarchiwizować komponentu. Spróbuj ponownie.",
+    ],
+    [
+      "restore",
+      restoreComponent,
+      new Date(2026, 6, 1),
+      "Nie udało się przywrócić komponentu. Spróbuj ponownie.",
+    ],
+  ])(
+    "changes nothing when the database write to %s fails",
+    async (_verb, action, archivedAt, error) => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      const component = addComponent({ archivedAt });
+      testDb.run(
+        sql`create trigger fail before update on components begin select raise(abort, 'disk full'); end`
+      );
+
+      expect(await action(component.id)).toEqual({ error });
+
+      expect(readComponents()).toEqual([component]);
+      expect(revalidated).toEqual([]);
+    }
+  );
+});
+
+describe("deleteComponent", () => {
+  it.each([null, new Date(2026, 6, 1)])(
+    "deletes only that unused Component with its image and refreshes the pages (archived: %s)",
+    async (archivedAt) => {
+      const { id } = await addComponentWithImage({ archivedAt });
+      const other = await addComponentWithImage({ name: "RGB 24 V" });
+
+      expect(await deleteComponent(id)).toEqual({});
+
+      expect(readComponents()).toEqual([other]);
+      expect(await storedFiles()).toEqual([other.imageKey]);
+      expect(revalidated.sort()).toEqual(["/components", "/products/[slug]"]);
+    }
+  );
+
+  it("deletes a Component without an image", async () => {
+    const { id } = addComponent();
+
+    expect(await deleteComponent(id)).toEqual({});
+
+    expect(readComponents()).toEqual([]);
+  });
+
+  it("refuses to delete a used Component, suggests archiving, and keeps its image", async () => {
+    const component = await addComponentWithImage();
+    const usage = addUsage(component.id);
+
+    expect(await deleteComponent(component.id)).toEqual({
+      error:
+        "Tego komponentu używa już produkt, więc nie można go usunąć. Możesz go zarchiwizować.",
+    });
+
+    expect(readComponents()).toEqual([component]);
+    expect(readUsages()).toEqual([usage]);
+    expect(await storedFiles()).toEqual([component.imageKey]);
+  });
+
+  it("counts a Component that is already gone as deleted and refreshes the pages", async () => {
+    expect(await deleteComponent(1)).toEqual({});
+
+    expect(revalidated.sort()).toEqual(["/components", "/products/[slug]"]);
+  });
+
+  it("changes nothing and keeps the image when the database delete fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const component = await addComponentWithImage();
+    testDb.run(
+      sql`create trigger fail before delete on components begin select raise(abort, 'disk full'); end`
+    );
+
+    expect(await deleteComponent(component.id)).toEqual({
+      error: "Nie udało się usunąć komponentu. Spróbuj ponownie.",
+    });
+
+    expect(readComponents()).toEqual([component]);
+    expect(await storedFiles()).toEqual([component.imageKey]);
+    expect(revalidated).toEqual([]);
   });
 });

@@ -2,6 +2,14 @@
 
 export const saveFailedMessage =
   "Nie udało się zapisać komponentu. Spróbuj ponownie.";
+export const archiveFailedMessage =
+  "Nie udało się zarchiwizować komponentu. Spróbuj ponownie.";
+export const restoreFailedMessage =
+  "Nie udało się przywrócić komponentu. Spróbuj ponownie.";
+export const deleteFailedMessage =
+  "Nie udało się usunąć komponentu. Spróbuj ponownie.";
+export const componentUsedMessage =
+  "Tego komponentu używa już produkt, więc nie można go usunąć. Możesz go zarchiwizować.";
 export const componentNotFoundMessage = "Ten komponent już nie istnieje.";
 
 export type ComponentFormState = {

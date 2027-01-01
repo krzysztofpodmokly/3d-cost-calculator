@@ -46,6 +46,10 @@ _Avoid_: Deleted filament
 A Catalog entry for a non-printed item built into a Product, such as an LED strip, controller, power supply, or connector.
 _Avoid_: Part, accessory, hardware
 
+**Archived Component**:
+A Component no longer offered for Products but kept so Products that use it still show what they contain.
+_Avoid_: Deleted component
+
 **Component Usage**:
 A record of how much of one Component went into one Product, at the price paid then.
 _Avoid_: Component assignment, BOM line
