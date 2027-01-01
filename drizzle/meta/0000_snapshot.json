@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "df11a458-a93d-4057-9803-54a6f3a88d96",
+  "id": "a745850f-cfdf-42df-a5b1-b76f4dc0f548",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "component_usages": {
@@ -164,6 +164,13 @@
           "notNull": true,
           "autoincrement": false
         },
+        "specs": {
+          "name": "specs",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "unit": {
           "name": "unit",
           "type": "text",
@@ -247,6 +254,10 @@
         "components_unit_check": {
           "name": "components_unit_check",
           "value": "\"components\".\"unit\" in ('pcs', 'm', 'cm', 'g', 'kg', 'ml')"
+        },
+        "components_specs_check": {
+          "name": "components_specs_check",
+          "value": "\"components\".\"specs\" is null or json_valid(\"components\".\"specs\")"
         },
         "components_unit_price_check": {
           "name": "components_unit_price_check",

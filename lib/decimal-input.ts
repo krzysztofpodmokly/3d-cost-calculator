@@ -1,4 +1,5 @@
-// Positive amounts as forms take them, for both weights and Component quantities.
+// Positive amounts as forms take them, for weights, Component quantities, and
+// Component Specs.
 
 const decimalPattern = /^\d{1,6}(?:[.,]\d{1,2})?$/;
 

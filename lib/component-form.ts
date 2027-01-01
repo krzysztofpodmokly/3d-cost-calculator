@@ -1,5 +1,7 @@
 // What the Component dialogs and their Server Actions share.
 
+import type { ComponentSpecName } from "@/lib/component-specs";
+
 export const saveFailedMessage =
   "Nie udało się zapisać komponentu. Spróbuj ponownie.";
 export const archiveFailedMessage =
@@ -22,7 +24,7 @@ export type ComponentFormState = {
     supplier?: string[];
     url?: string[];
     notes?: string[];
-  };
+  } & { [name in ComponentSpecName]?: string[] };
   /** A failure that concerns no single field. */
   formError?: string;
   /** The Component was saved. */

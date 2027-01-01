@@ -46,6 +46,14 @@ _Avoid_: Deleted filament
 A Catalog entry for a non-printed item built into a Product, such as an LED strip, controller, power supply, or connector.
 _Avoid_: Part, accessory, hardware
 
+**Component Category**:
+What kind of item a Component is, such as an LED strip or a power supply; shown as "Typ" in the UI.
+_Avoid_: Component type
+
+**Component Specs**:
+The technical parameters a Component Category asks for, such as the voltage of an LED strip.
+_Avoid_: Attributes, properties
+
 **Archived Component**:
 A Component no longer offered for Products but kept so Products that use it still show what they contain.
 _Avoid_: Deleted component

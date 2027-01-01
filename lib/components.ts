@@ -28,7 +28,7 @@ const selectableColumns = {
 export type CatalogComponent = SelectableComponent &
   Pick<
     Component,
-    "priceUpdatedAt" | "supplier" | "url" | "imageKey" | "notes"
+    "specs" | "priceUpdatedAt" | "supplier" | "url" | "imageKey" | "notes"
   > & {
     /** Number of Products that use the Component. */
     productCount: number;
@@ -72,6 +72,7 @@ export async function listCatalogComponents(): Promise<{
   const rows = getDb()
     .select({
       ...selectableColumns,
+      specs: components.specs,
       priceUpdatedAt: components.priceUpdatedAt,
       supplier: components.supplier,
       url: components.url,

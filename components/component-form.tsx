@@ -1,16 +1,22 @@
 "use client";
 
+import { useState } from "react";
 import { DialogForm, FormField } from "@/components/form-dialog";
 import { ImageField } from "@/components/image-field";
 import { ListSelect } from "@/components/list-select";
 import { FieldDescription } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import type { Component } from "@/db/schema";
+import type { Component, ComponentCategory } from "@/db/schema";
 import {
   saveFailedMessage,
   type ComponentFormState,
 } from "@/lib/component-form";
+import {
+  componentSpecFields,
+  type ComponentSpecField,
+} from "@/lib/component-specs";
+import { toDecimalInput } from "@/lib/decimal-input";
 import { componentCategoryNames, componentUnitNames } from "@/lib/format";
 import { toPriceInput } from "@/lib/pricing";
 
@@ -18,6 +24,7 @@ export type ComponentValues = Pick<
   Component,
   | "name"
   | "category"
+  | "specs"
   | "unit"
   | "unitPrice"
   | "imageKey"
@@ -35,6 +42,12 @@ export function ComponentForm({
   /** Current values when editing. */
   component?: ComponentValues;
 }) {
+  const [category, setCategory] = useState<ComponentCategory | null>(
+    component?.category ?? null
+  );
+  const discardsSpecs =
+    component?.specs != null && category !== component.category;
+
   return (
     <DialogForm action={action} failedMessage={saveFailedMessage}>
       {(errors) => (
@@ -50,17 +63,40 @@ export function ComponentForm({
               />
             )}
           </FormField>
-          <FormField label="Kategoria" errors={errors.category}>
-            {(inputProps) => (
-              <ListSelect
-                inputProps={inputProps}
-                name="category"
-                items={componentCategoryNames}
-                defaultValue={component?.category}
-                placeholder="Wybierz kategorię"
+          <div>
+            <FormField label="Typ" errors={errors.category}>
+              {(inputProps) => (
+                <ListSelect
+                  inputProps={inputProps}
+                  name="category"
+                  items={componentCategoryNames}
+                  defaultValue={component?.category}
+                  onValueChange={(value) =>
+                    setCategory(value as ComponentCategory | null)
+                  }
+                  placeholder="Wybierz typ"
+                />
+              )}
+            </FormField>
+            {/* Always rendered, so that screen readers announce the warning. */}
+            <div role="status" className="not-empty:pt-2">
+              {discardsSpecs && (
+                <FieldDescription>
+                  Po zapisaniu znikną parametry poprzedniego typu (
+                  {componentCategoryNames[component.category]}).
+                </FieldDescription>
+              )}
+            </div>
+          </div>
+          {category &&
+            componentSpecFields[category].map((field) => (
+              <SpecField
+                key={field.name}
+                field={field}
+                value={component?.specs?.[field.name]}
+                errors={errors[field.name]}
               />
-            )}
-          </FormField>
+            ))}
           <FormField label="Jednostka" errors={errors.unit}>
             {(inputProps) => (
               <ListSelect
@@ -131,5 +167,49 @@ export function ComponentForm({
         </>
       )}
     </DialogForm>
+  );
+}
+
+/** One of the Component Specs, as its category defines it. */
+function SpecField({
+  field,
+  value,
+  errors,
+}: {
+  field: ComponentSpecField;
+  /** Current value when editing. */
+  value?: string | number;
+  errors?: string[];
+}) {
+  const { name, label, unit, required = false } = field;
+  const hint = [unit, !required && "opcjonalnie"].filter(Boolean).join(", ");
+
+  return (
+    <FormField label={hint ? `${label} (${hint})` : label} errors={errors}>
+      {(inputProps) =>
+        field.type === "choice" ? (
+          <ListSelect
+            inputProps={inputProps}
+            name={name}
+            items={field.options}
+            defaultValue={value === undefined ? undefined : String(value)}
+            placeholder={required ? "Wybierz z listy" : "Nie podano"}
+            optional={!required}
+          />
+        ) : (
+          <Input
+            {...inputProps}
+            name={name}
+            defaultValue={
+              typeof value === "number" ? toDecimalInput(value) : value
+            }
+            required={required}
+            inputMode={field.type === "number" ? "decimal" : undefined}
+            placeholder={field.type === "text" ? field.placeholder : undefined}
+            autoComplete="off"
+          />
+        )
+      }
+    </FormField>
   );
 }

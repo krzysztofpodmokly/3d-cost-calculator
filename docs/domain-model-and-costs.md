@@ -40,8 +40,10 @@ A catalog entry for a filament variant: manufacturer, name, material (`PLA`, `PE
 
 A catalog entry for a non-printed item: LED strip, cable, power supply, Gledopto controller, ESP32 board, connector, WAGO connector, screw, glue, heat shrink, switch.
 
-- Fields: name, category, unit, unit price, last price-update date, optional supplier, URL, image, and notes.
+- Fields: name, category, Component Specs, unit, unit price, last price-update date, optional supplier, URL, image, and notes.
 - Categories and units are fixed lists in `db/schema.ts`, backed by constraints. The Catalog lists Components in the order of the categories there, then by name.
+- The category decides which Component Specs are recorded. `lib/component-specs.ts` defines them for the form and for validation: LED strips, power supplies, and controllers have some, the other categories none. Saving a changed category discards the specs of the old one.
+- Component Specs never affect costs, and changing them does not move the price-update date.
 - The unit price is the Catalog Price of one unit in whole grosze; the user converts pack prices.
 - The price-update date is set when a Component is added and when its unit price or unit changes, and at no other time.
 - Archive a Component (`archived_at`) to hide it from selection while keeping its history. Hard delete is allowed only for a Component no Product uses, archived or not; the foreign key enforces this. Delete its stored image too, after the database delete succeeds.

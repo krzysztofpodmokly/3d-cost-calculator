@@ -16,6 +16,7 @@ SQLite through `better-sqlite3` and Drizzle ORM.
   - weight: grams (`real`)
   - duration: minutes (integer)
   - timestamps: `integer` with `mode: "timestamp_ms"`
+- `components.specs` is JSON, checked only for being well formed: the fields depend on the category and are validated in the app, so a new one needs no migration. Define fields in `lib/component-specs.ts`.
 - Integer autoincrement primary keys. Products also carry a unique `slug` for URLs.
 - Back domain rules with constraints: `CHECK` for value ranges, foreign keys with a deliberate `onDelete`, indexes on foreign keys.
 - Use a transaction when a multi-step write must stay consistent.
