@@ -96,6 +96,7 @@ Editing a Print is an explicit change, so recalculate deliberately and show the 
 ### Component Usage cost
 
 - Adding a Component Usage copies the Component's current unit price and unit. No Catalog change ever writes to it.
+- When the price or unit in the Catalog differs from what the add form showed, the save is refused and the form shows the new price, so the saved cost is always the one the user saw.
 - `cost` = `round_half_up(quantity × unitPrice)`, rounded once when saved (`calculateUsageCost`). A cost too large to store exactly is refused.
 - Example: 0.33 m at 24.90 zł/m → 0.33 × 2490 = 821.7 → `822` grosze (8,22 zł).
 - Only the quantity can be edited. It is checked against the record's own unit, and the cost is recalculated from its own unit price. To use another Component, delete the record and add a new one.

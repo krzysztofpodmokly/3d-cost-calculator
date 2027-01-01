@@ -15,6 +15,7 @@ import {
   deleteFailedMessage,
   invalidQuantityMessage,
   parseUsageQuantity,
+  priceChangedMessage,
   saveFailedMessage,
   usageNotFoundMessage,
   type ComponentUsageFormState,
@@ -35,18 +36,26 @@ const usageSchema = editedUsageSchema.extend({
     .string(componentRequired)
     .regex(/^\d+$/, componentRequired)
     .transform(Number),
+  // What the form showed, only to compare with the Catalog.
+  unit: z.string().nullable(),
+  unitPrice: z.string().nullable(),
 });
 
 /** A refused save, with what the form shows about it. */
 class RefusedError extends Error {
-  constructor(readonly state: ComponentUsageFormState) {
+  constructor(
+    readonly state: ComponentUsageFormState,
+    /** The page shows outdated data, so it needs a refresh. */
+    readonly outdated = false
+  ) {
     super("The Component Usage was refused");
   }
 }
 
 /**
- * Adds a Component to a Product, costed from its current Catalog Price. The same
- * Component may be added more than once.
+ * Adds a Component to a Product, costed from its current Catalog Price. Refused
+ * when the form showed another price or unit, so the saved cost is always the one
+ * the user saw. The same Component may be added more than once.
  */
 export async function createComponentUsage(
   productId: number,
@@ -55,13 +64,14 @@ export async function createComponentUsage(
   const parsed = usageSchema.safeParse({
     componentId: formData.get("componentId"),
     quantity: formData.get("quantity"),
+    unit: formData.get("unit"),
+    unitPrice: formData.get("unitPrice"),
   });
   if (!parsed.success) {
     return { fieldErrors: z.flattenError(parsed.error).fieldErrors };
   }
 
-  const { componentId, quantity } = parsed.data;
-  return save(() => insertUsage(productId, componentId, quantity));
+  return save(() => insertUsage(productId, parsed.data));
 }
 
 /**
@@ -105,7 +115,10 @@ function save(write: () => void): ComponentUsageFormState {
   try {
     write();
   } catch (error) {
-    if (error instanceof RefusedError) return error.state;
+    if (error instanceof RefusedError) {
+      if (error.outdated) refreshUsages();
+      return error.state;
+    }
     console.error("Saving a Component Usage failed", error);
     return { formError: saveFailedMessage };
   }
@@ -124,8 +137,7 @@ function refreshUsages() {
 /** Inserts a Component Usage with its Price Snapshot and cost. */
 function insertUsage(
   productId: number,
-  componentId: number,
-  quantity: string
+  { componentId, quantity, unit, unitPrice }: z.infer<typeof usageSchema>
 ): void {
   getDb().transaction((tx) => {
     const product = tx
@@ -146,6 +158,10 @@ function insertUsage(
           componentId: ["Ten komponent nie jest już dostępny. Wybierz inny."],
         },
       });
+    }
+
+    if (unit !== snapshot.unit || unitPrice !== String(snapshot.unitPrice)) {
+      throw new RefusedError({ formError: priceChangedMessage }, true);
     }
 
     tx.insert(componentUsages)

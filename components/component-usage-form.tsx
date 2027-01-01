@@ -70,6 +70,17 @@ export function AddComponentUsageForm({
               </Select>
             )}
           </FormField>
+          {component && (
+            // The server refuses the save when the Catalog has changed since.
+            <>
+              <input type="hidden" name="unit" value={component.unit} />
+              <input
+                type="hidden"
+                name="unitPrice"
+                value={component.unitPrice}
+              />
+            </>
+          )}
           <QuantityFields price={component} errors={errors.quantity} />
         </>
       )}

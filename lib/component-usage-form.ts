@@ -12,6 +12,8 @@ export const deleteFailedMessage =
   "Nie udało się usunąć komponentu z produktu. Spróbuj ponownie.";
 export const costTooLargeMessage =
   "Koszt komponentu jest zbyt duży, aby go zapisać. Zmniejsz ilość.";
+export const priceChangedMessage =
+  "Cena lub jednostka tego komponentu zmieniła się w katalogu. Sprawdź nowy koszt i zapisz ponownie.";
 export const usageNotFoundMessage =
   "Tego komponentu nie ma już w produkcie. Odśwież stronę.";
 

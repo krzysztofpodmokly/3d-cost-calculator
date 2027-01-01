@@ -70,8 +70,15 @@ function form(fields: Record<string, string>) {
   return formData;
 }
 
-const usageForm = (componentId: number | string, quantity: string) =>
-  form({ componentId: String(componentId), quantity });
+/** The add form as sent by a page that shows the current unit and price. */
+function usageForm(componentId: number | string, quantity: string) {
+  const shown = readComponents().find(({ id }) => id === componentId);
+  return form({
+    componentId: String(componentId),
+    quantity,
+    ...(shown && { unit: shown.unit, unitPrice: String(shown.unitPrice) }),
+  });
+}
 
 const readUsages = () => testDb.select().from(componentUsages).all();
 const readComponents = () => testDb.select().from(components).all();
@@ -85,6 +92,8 @@ const piecesError = ["Podaj liczbę całkowitą od 1 do 999 999."];
 const blankError = ["Podaj ilość."];
 const costTooLarge =
   "Koszt komponentu jest zbyt duży, aby go zapisać. Zmniejsz ilość.";
+const priceChanged =
+  "Cena lub jednostka tego komponentu zmieniła się w katalogu. Sprawdź nowy koszt i zapisz ponownie.";
 const saveFailed =
   "Nie udało się zapisać komponentu w produkcie. Spróbuj ponownie.";
 
@@ -100,7 +109,7 @@ const invalidQuantities = [
 ] as const;
 
 describe("createComponentUsage", () => {
-  it("stores the current price and unit with the cost, ignoring the client's, and refreshes the pages", async () => {
+  it("stores the current price and unit with the cost, ignoring the client's cost, and refreshes the pages", async () => {
     const product = addProduct();
     const component = addComponent();
 
@@ -110,8 +119,8 @@ describe("createComponentUsage", () => {
         form({
           componentId: String(component.id),
           quantity: "0,33",
-          unit: "cm",
-          unitPrice: "1",
+          unit: "m",
+          unitPrice: "2490",
           cost: "1",
         })
       )
@@ -189,6 +198,45 @@ describe("createComponentUsage", () => {
         },
       });
     }
+    expect(readUsages()).toEqual([]);
+  });
+
+  it.each([
+    ["price", { unitPrice: 2990 }],
+    ["unit", { unit: "cm" }],
+    // The entered quantity would be invalid for the new unit.
+    ["unit to pieces", { unit: "pcs" }],
+  ] as const)(
+    "refuses a Component whose %s changed since the page was loaded, and refreshes the pages",
+    async (_change, values) => {
+      const product = addProduct();
+      const component = addComponent();
+      const shown = usageForm(component.id, "2,5");
+      testDb.update(components).set(values).run();
+
+      expect(await createComponentUsage(product.id, shown)).toEqual({
+        formError: priceChanged,
+      });
+      expect(readUsages()).toEqual([]);
+      expect(revalidated.sort()).toEqual(allPages);
+
+      expect(
+        await createComponentUsage(product.id, usageForm(component.id, "2"))
+      ).toEqual({ saved: true });
+      expect(readUsages()).toMatchObject([values]);
+    }
+  );
+
+  it("refuses a form without the shown price and unit", async () => {
+    const product = addProduct();
+    const component = addComponent();
+
+    expect(
+      await createComponentUsage(
+        product.id,
+        form({ componentId: String(component.id), quantity: "1" })
+      )
+    ).toEqual({ formError: priceChanged });
     expect(readUsages()).toEqual([]);
   });
 
