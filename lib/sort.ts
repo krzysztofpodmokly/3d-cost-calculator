@@ -1,9 +1,16 @@
 export type SortDirection = "ascending" | "descending";
 
-/** What a row can be sorted by; null, undefined, and "" count as empty. */
+/**
+ * What a row can be sorted by; null, undefined, and "" count as empty. The
+ * other values of one column must all be of the same type.
+ */
 export type SortValue = string | number | Date | null | undefined;
 
-const textCollator = new Intl.Collator("pl", { numeric: true });
+/**
+ * Polish alphabetical order, with numbers inside text ordered by their value.
+ * SQLite would sort Polish letters after "z" and capitals before the rest.
+ */
+export const textCollator = new Intl.Collator("pl", { numeric: true });
 
 function isEmpty(value: SortValue): value is null | undefined | "" {
   return value === null || value === undefined || value === "";
