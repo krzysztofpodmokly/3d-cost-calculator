@@ -66,6 +66,20 @@ describe("listSelectableFilaments", () => {
       "Spectrum PLA Red",
     ]);
   });
+
+  it("sorts Polish letters in their alphabetical place, whatever their case", async () => {
+    for (const colorName of ["Zielony", "Żółty", "łososiowy", "Mleczny"]) {
+      insertFilament({ colorName });
+    }
+
+    const list = await listSelectableFilaments();
+    expect(list.map((f) => f.colorName)).toEqual([
+      "łososiowy",
+      "Mleczny",
+      "Zielony",
+      "Żółty",
+    ]);
+  });
 });
 
 function insertPrints(filamentId: number, count: number) {
@@ -105,50 +119,43 @@ describe("listCatalogFilaments", () => {
       priceUpdatedAt,
     });
 
-    expect(await listCatalogFilaments()).toEqual({
-      active: [
-        {
-          id,
-          manufacturer: "Devil Design",
-          name: "PLA",
-          material: "Other",
-          colorName: "White",
-          colorHex: "#ffffff",
-          spoolWeight: 750,
-          spoolPrice: 7900,
-          url: "https://example.com/pla",
-          priceUpdatedAt,
-          printCount: 0,
-        },
-      ],
-      archived: [],
-    });
+    expect(await listCatalogFilaments()).toEqual([
+      {
+        id,
+        manufacturer: "Devil Design",
+        name: "PLA",
+        material: "Other",
+        colorName: "White",
+        colorHex: "#ffffff",
+        spoolWeight: 750,
+        spoolPrice: 7900,
+        url: "https://example.com/pla",
+        priceUpdatedAt,
+        archived: false,
+        printCount: 0,
+      },
+    ]);
   });
 
-  it("separates Archived Filaments, both sorted by manufacturer, name, and color", async () => {
-    for (const archivedAt of [null, new Date()]) {
-      insertFilament({
-        manufacturer: "Spectrum",
-        colorName: "Red",
-        archivedAt,
-      });
-      insertFilament({ name: "PLA", colorName: "White", archivedAt });
-      insertFilament({ name: "PLA", colorName: "Black", archivedAt });
-      insertFilament({ name: "PETG", colorName: "White", archivedAt });
-    }
+  it("tells Archived Filaments apart and sorts them together with the others", async () => {
+    const archivedAt = new Date();
+    insertFilament({ manufacturer: "Spectrum", colorName: "Red" });
+    insertFilament({ name: "PLA", colorName: "White", archivedAt });
+    insertFilament({ name: "PLA", colorName: "Black" });
+    insertFilament({ name: "PETG", colorName: "White", archivedAt });
 
-    const { active, archived } = await listCatalogFilaments();
-    const sorted = [
-      "Devil Design PETG White",
-      "Devil Design PLA Black",
-      "Devil Design PLA White",
-      "Spectrum PLA Red",
-    ];
-    for (const list of [active, archived]) {
-      expect(
-        list.map((f) => `${f.manufacturer} ${f.name} ${f.colorName}`)
-      ).toEqual(sorted);
-    }
+    const list = await listCatalogFilaments();
+    expect(
+      list.map((f) => [
+        `${f.manufacturer} ${f.name} ${f.colorName}`,
+        f.archived,
+      ])
+    ).toEqual([
+      ["Devil Design PETG White", true],
+      ["Devil Design PLA Black", false],
+      ["Devil Design PLA White", true],
+      ["Spectrum PLA Red", false],
+    ]);
   });
 
   it("counts the Prints of each Filament, not their pieces", async () => {
@@ -159,13 +166,11 @@ describe("listCatalogFilaments", () => {
       1
     );
 
-    const { active, archived } = await listCatalogFilaments();
-    expect(active.map((f) => [f.colorName, f.printCount])).toEqual([
+    const list = await listCatalogFilaments();
+    expect(list.map((f) => [f.colorName, f.printCount])).toEqual([
       ["Black", 2],
-      ["White", 0],
-    ]);
-    expect(archived.map((f) => [f.colorName, f.printCount])).toEqual([
       ["Red", 1],
+      ["White", 0],
     ]);
   });
 });

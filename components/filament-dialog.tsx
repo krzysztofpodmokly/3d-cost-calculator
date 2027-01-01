@@ -1,11 +1,11 @@
 "use client";
 
-import { PencilIcon, PlusIcon } from "lucide-react";
+import { PlusIcon } from "lucide-react";
 import { createFilament, updateFilament } from "@/app/filaments/actions";
+import type { DialogControl } from "@/components/dialog-control";
 import { FilamentForm, type FilamentValues } from "@/components/filament-form";
 import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
-import { formatFilamentName } from "@/lib/format";
 
 /** The add button with its dialog. */
 export function AddFilamentDialog({
@@ -30,30 +30,24 @@ export function AddFilamentDialog({
   );
 }
 
-/** The edit button with its dialog. */
+/** The edit dialog, opened from the row menu of the Filament. */
 export function EditFilamentDialog({
   filament,
+  control,
 }: {
   filament: FilamentValues & { id: number };
+  control: DialogControl;
 }) {
   return (
     <FormDialog
       title="Edycja filamentu"
-      trigger={
-        <Button
-          variant="outline"
-          aria-label={`Edytuj filament ${formatFilamentName(filament)}`}
-        />
-      }
+      control={control}
       content={
         <FilamentForm
           action={(formData) => updateFilament(filament.id, formData)}
           filament={filament}
         />
       }
-    >
-      <PencilIcon data-icon="inline-start" />
-      Edytuj
-    </FormDialog>
+    />
   );
 }

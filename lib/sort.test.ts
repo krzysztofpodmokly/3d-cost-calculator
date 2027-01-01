@@ -26,6 +26,20 @@ describe("sortRows", () => {
     ]);
   });
 
+  it("sorts by the first text of a list, then by the next ones", () => {
+    const names = [
+      ["Devil Design", "PLA"],
+      ["Devil", "PLA"],
+      ["Devil", "ABS"],
+    ];
+
+    expect(sortRows(names, (name) => name, "ascending")).toEqual([
+      ["Devil", "ABS"],
+      ["Devil", "PLA"],
+      ["Devil Design", "PLA"],
+    ]);
+  });
+
   it("reverses the order when descending", () => {
     expect(sortRows(["b", "c", "a"], (name) => name, "descending")).toEqual([
       "c",
