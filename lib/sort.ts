@@ -2,9 +2,11 @@ export type SortDirection = "ascending" | "descending";
 
 /**
  * What a row can be sorted by; null, undefined, and "" count as empty. The
- * other values of one column must all be of the same type.
+ * other values of one column must all be of the same type. A list of texts sorts
+ * by the first one, then by the next ones; all lists must be equally long.
  */
-export type SortValue = string | number | Date | null | undefined;
+export type SortValue =
+  string | readonly string[] | number | Date | null | undefined;
 
 /**
  * Polish alphabetical order, with numbers inside text ordered by their value.
@@ -19,6 +21,13 @@ function isEmpty(value: SortValue): value is null | undefined | "" {
 function compare(a: NonNullable<SortValue>, b: NonNullable<SortValue>) {
   if (typeof a === "string" && typeof b === "string") {
     return textCollator.compare(a, b);
+  }
+  if (Array.isArray(a) && Array.isArray(b)) {
+    for (const [index, text] of a.entries()) {
+      const order = textCollator.compare(text, b[index]);
+      if (order !== 0) return order;
+    }
+    return 0;
   }
   return Number(a) - Number(b);
 }

@@ -31,31 +31,38 @@ const sortIcons = {
   descending: ArrowDownIcon,
 };
 
+type Sort = { columnId: string; direction: SortDirection };
+
 /**
- * A table sorted in the browser by clicking its headers. Until then the rows
- * keep the order they are given in. The first column names the row and stays in
+ * A table sorted in the browser by clicking its headers. Until then it has the
+ * initial sort, or else the rows keep the order they are given in. The first column names the row and stays in
  * place when a narrow screen scrolls the table sideways.
  */
 export function SortableTable<Row extends { id: number }>({
   caption,
   columns,
   rows,
+  initialSort,
   rowHref,
+  rowActions,
+  isDimmed,
 }: {
   /** Names the table for screen readers. */
   caption: string;
   columns: SortableColumn<Row>[];
   rows: Row[];
+  initialSort?: Sort;
   /**
    * The page a click anywhere in the row opens. The first column must link to
    * it too, for the keyboard and screen readers.
    */
   rowHref?: (row: Row) => string;
+  /** The menu at the end of each row. */
+  rowActions?: (row: Row) => ReactNode;
+  /** Whether to show the row in a weaker color, such as an archived one. */
+  isDimmed?: (row: Row) => boolean;
 }) {
-  const [sort, setSort] = useState<{
-    columnId: string;
-    direction: SortDirection;
-  }>();
+  const [sort, setSort] = useState(initialSort);
   const openRow = useOpenRow();
 
   const sortedColumn = columns.find(({ id }) => id === sort?.columnId);
@@ -75,8 +82,13 @@ export function SortableTable<Row extends { id: number }>({
   }
 
   return (
-    // The scroll padding keeps a focused header clear of the sticky column.
-    <div className="overflow-hidden rounded-xl border *:data-[slot=table-container]:scroll-pl-48">
+    // The scroll padding keeps a focused header clear of the sticky columns.
+    <div
+      className={cn(
+        "overflow-hidden rounded-xl border *:data-[slot=table-container]:scroll-pl-48",
+        rowActions && "sm:*:data-[slot=table-container]:scroll-pr-16"
+      )}
+    >
       <Table>
         <TableCaption className="sr-only">{caption}</TableCaption>
         <TableHeader>
@@ -113,6 +125,11 @@ export function SortableTable<Row extends { id: number }>({
                 </TableHead>
               );
             })}
+            {rowActions && (
+              <TableHead scope="col" className={stickyActionsClassName}>
+                <span className="sr-only">Akcje</span>
+              </TableHead>
+            )}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -120,7 +137,8 @@ export function SortableTable<Row extends { id: number }>({
             <TableRow
               key={row.id}
               className={cn(
-                "group/row hover:bg-muted",
+                "group/row hover:bg-muted has-aria-expanded:bg-muted",
+                isDimmed?.(row) && "text-muted-foreground",
                 rowHref && "cursor-pointer"
               )}
               {...(rowHref && openRow(rowHref(row)))}
@@ -134,13 +152,25 @@ export function SortableTable<Row extends { id: number }>({
                     index === 0 &&
                       cn(
                         stickyClassName,
-                        "whitespace-normal transition-colors group-hover/row:bg-muted"
+                        stickyRowClassName,
+                        "whitespace-normal"
                       )
                   )}
                 >
                   {cell(row)}
                 </TableCell>
               ))}
+              {rowActions && (
+                <TableCell
+                  className={cn(
+                    "px-4 text-right",
+                    stickyActionsClassName,
+                    stickyRowClassName
+                  )}
+                >
+                  {rowActions(row)}
+                </TableCell>
+              )}
             </TableRow>
           ))}
         </TableBody>
@@ -151,6 +181,11 @@ export function SortableTable<Row extends { id: number }>({
 
 // Opaque, because the other columns scroll underneath.
 const stickyClassName = "sticky left-0 z-10 bg-background";
+// On a phone the two sticky columns would leave too little room between them.
+const stickyActionsClassName = "bg-background sm:sticky sm:right-0 sm:z-10";
+// Follows the background of the row, which the opaque cell covers.
+const stickyRowClassName =
+  "transition-colors group-hover/row:bg-muted group-has-aria-expanded/row:bg-muted";
 
 /**
  * Returns the handlers that make a whole row act as a link. A link stretched

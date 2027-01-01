@@ -10,6 +10,10 @@ import {
 import { LoaderCircleIcon, Trash2Icon } from "lucide-react";
 import { unstable_rethrow } from "next/navigation";
 import {
+  useDialogControl,
+  type DialogControl,
+} from "@/components/dialog-control";
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -22,7 +26,10 @@ import {
 } from "@/components/ui/alert-dialog";
 import { FieldError } from "@/components/ui/field";
 
-/** A delete button that asks for confirmation, then runs the deletion. */
+/**
+ * Asks for confirmation, then runs the deletion. It opens from its own delete
+ * button, or from elsewhere when given a `control` instead.
+ */
 export function DeleteDialog({
   title,
   description,
@@ -30,6 +37,7 @@ export function DeleteDialog({
   failedMessage,
   action,
   trigger,
+  control,
   focusAfterRemoval,
 }: {
   title: string;
@@ -39,11 +47,14 @@ export function DeleteDialog({
   failedMessage: string;
   /** Deletes the record; an error keeps the dialog open. */
   action: () => Promise<{ error?: string }>;
-  trigger: ReactElement;
   /** Id of the element to focus when the deletion removes the trigger from the page. */
   focusAfterRemoval?: string;
-}) {
-  const [open, setOpen] = useState(false);
+} & (
+  | { trigger: ReactElement; control?: undefined }
+  | { trigger?: undefined; control: DialogControl }
+)) {
+  const ownControl = useDialogControl();
+  const { open, setOpen, finalFocus } = control ?? ownControl;
   const [error, setError] = useState<string>();
   const [pending, startTransition] = useTransition();
   const deleted = useRef(false);
@@ -57,7 +68,7 @@ export function DeleteDialog({
         document.getElementById(focusAfterRemoval)?.focus();
       }
     },
-    [focusAfterRemoval]
+    [focusAfterRemoval, setOpen]
   );
 
   // Closing during the deletion would lose its error.
@@ -90,11 +101,16 @@ export function DeleteDialog({
 
   return (
     <AlertDialog open={open} onOpenChange={handleOpenChange}>
-      <AlertDialogTrigger render={trigger}>
-        <Trash2Icon data-icon="inline-start" />
-        Usuń
-      </AlertDialogTrigger>
-      <AlertDialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto">
+      {trigger && (
+        <AlertDialogTrigger render={trigger}>
+          <Trash2Icon data-icon="inline-start" />
+          Usuń
+        </AlertDialogTrigger>
+      )}
+      <AlertDialogContent
+        finalFocus={finalFocus}
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto"
+      >
         <AlertDialogHeader>
           <AlertDialogTitle className="min-w-0 wrap-anywhere">
             {title}

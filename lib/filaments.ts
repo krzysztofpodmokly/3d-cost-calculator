@@ -1,17 +1,10 @@
 import "server-only";
 
-import { asc, count, eq, isNull } from "drizzle-orm";
+import { asc, count, eq, isNotNull, isNull } from "drizzle-orm";
 import { connection } from "next/server";
 import { getDb } from "@/db";
 import { filaments, prints, type Filament } from "@/db/schema";
-
-/** The order of Filaments wherever they are listed. */
-const filamentOrder = [
-  asc(filaments.manufacturer),
-  asc(filaments.name),
-  asc(filaments.colorName),
-  asc(filaments.id),
-];
+import { textCollator } from "@/lib/sort";
 
 /** What the Print form shows of a Filament, with its current Catalog Price. */
 export type SelectableFilament = Pick<
@@ -36,6 +29,15 @@ export const selectableColumns = {
   spoolPrice: filaments.spoolPrice,
 };
 
+/** Orders Filaments by manufacturer, name, and color. */
+function compareFilaments(a: SelectableFilament, b: SelectableFilament) {
+  return (
+    textCollator.compare(a.manufacturer, b.manufacturer) ||
+    textCollator.compare(a.name, b.name) ||
+    textCollator.compare(a.colorName, b.colorName)
+  );
+}
+
 /** Lists the Filaments offered for new Prints, leaving out Archived Filaments. */
 export async function listSelectableFilaments(): Promise<SelectableFilament[]> {
   await connection();
@@ -43,42 +45,35 @@ export async function listSelectableFilaments(): Promise<SelectableFilament[]> {
     .select(selectableColumns)
     .from(filaments)
     .where(isNull(filaments.archivedAt))
-    .orderBy(...filamentOrder)
-    .all();
+    .orderBy(asc(filaments.id))
+    .all()
+    .sort(compareFilaments);
 }
 
 /** A Filament as the Catalog shows it. */
 export type CatalogFilament = SelectableFilament &
   Pick<Filament, "material" | "url" | "priceUpdatedAt"> & {
+    archived: boolean;
     /** Number of Prints that use the Filament. */
     printCount: number;
   };
 
-/** Lists all Filaments, with Archived Filaments separated from the others. */
-export async function listCatalogFilaments(): Promise<{
-  active: CatalogFilament[];
-  archived: CatalogFilament[];
-}> {
+/** Lists all Filaments, with Archived Filaments among the others. */
+export async function listCatalogFilaments(): Promise<CatalogFilament[]> {
   await connection();
-  const rows = getDb()
+  return getDb()
     .select({
       ...selectableColumns,
       material: filaments.material,
       url: filaments.url,
       priceUpdatedAt: filaments.priceUpdatedAt,
-      archivedAt: filaments.archivedAt,
+      archived: isNotNull(filaments.archivedAt).mapWith(Boolean),
       printCount: count(prints.id),
     })
     .from(filaments)
     .leftJoin(prints, eq(prints.filamentId, filaments.id))
     .groupBy(filaments.id)
-    .orderBy(...filamentOrder)
-    .all();
-
-  const active: CatalogFilament[] = [];
-  const archived: CatalogFilament[] = [];
-  for (const { archivedAt, ...filament } of rows) {
-    (archivedAt ? archived : active).push(filament);
-  }
-  return { active, archived };
+    .orderBy(asc(filaments.id))
+    .all()
+    .sort(compareFilaments);
 }

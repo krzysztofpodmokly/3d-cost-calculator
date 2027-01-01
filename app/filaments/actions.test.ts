@@ -477,24 +477,30 @@ describe("updateFilament", () => {
 describe("archiveFilament and restoreFilament", () => {
   const ids = (list: { id: number }[]) => list.map(({ id }) => id);
 
+  async function catalogIds({ archived }: { archived: boolean }) {
+    const catalog = await listCatalogFilaments();
+    return ids(catalog.filter((filament) => filament.archived === archived));
+  }
+
   it("moves only that Filament to the archived ones, and back", async () => {
     const { id } = addFilament();
     const other = addFilament({ colorName: "Czarny" });
 
     expect(await archiveFilament(id)).toEqual({});
 
-    let catalog = await listCatalogFilaments();
-    expect(ids(catalog.active)).toEqual([other.id]);
-    expect(ids(catalog.archived)).toEqual([id]);
+    expect(await catalogIds({ archived: false })).toEqual([other.id]);
+    expect(await catalogIds({ archived: true })).toEqual([id]);
     expect(ids(await listSelectableFilaments())).toEqual([other.id]);
     expect(revalidated.sort()).toEqual(["/filaments", "/products/[slug]"]);
 
     revalidated.length = 0;
     expect(await restoreFilament(id)).toEqual({});
 
-    catalog = await listCatalogFilaments();
-    expect(ids(catalog.active).sort()).toEqual([id, other.id]);
-    expect(catalog.archived).toEqual([]);
+    expect((await catalogIds({ archived: false })).sort()).toEqual([
+      id,
+      other.id,
+    ]);
+    expect(await catalogIds({ archived: true })).toEqual([]);
     expect(ids(await listSelectableFilaments()).sort()).toEqual([id, other.id]);
     expect(revalidated.sort()).toEqual(["/filaments", "/products/[slug]"]);
   });

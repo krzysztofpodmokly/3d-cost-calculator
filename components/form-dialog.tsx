@@ -9,13 +9,16 @@ import {
   useId,
   useLayoutEffect,
   useRef,
-  useState,
   type FormEvent,
   type ReactElement,
   type ReactNode,
 } from "react";
 import { LoaderCircleIcon } from "lucide-react";
 import { unstable_rethrow } from "next/navigation";
+import {
+  useDialogControl,
+  type DialogControl,
+} from "@/components/dialog-control";
 import { submitWithImage } from "@/components/image-field";
 import { Button } from "@/components/ui/button";
 import {
@@ -50,24 +53,34 @@ const SaveContext = createContext(
     action(formData)
 );
 
-/** A button that opens a dialog, which closes once its `DialogForm` is saved. */
+/**
+ * A dialog that closes once its `DialogForm` is saved. It opens from its own
+ * trigger button, or from elsewhere when given a `control` instead.
+ */
 export function FormDialog({
   title,
   trigger,
   children,
+  control,
   focusAfterRemoval,
   content,
 }: {
   title: string;
-  trigger: ReactElement;
-  /** Content of the trigger button. */
-  children: ReactNode;
   /** Id of the element to focus when saving removes the trigger from the page. */
   focusAfterRemoval?: string;
   /** Content of the dialog. */
   content: ReactNode;
-}) {
-  const [open, setOpen] = useState(false);
+} & (
+  | {
+      trigger: ReactElement;
+      /** Content of the trigger button. */
+      children: ReactNode;
+      control?: undefined;
+    }
+  | { trigger?: undefined; children?: undefined; control: DialogControl }
+)) {
+  const ownControl = useDialogControl();
+  const { open, setOpen, finalFocus } = control ?? ownControl;
   const saving = useRef(false);
   const saved = useRef(false);
 
@@ -80,7 +93,7 @@ export function FormDialog({
         document.getElementById(focusAfterRemoval)?.focus();
       }
     },
-    [focusAfterRemoval]
+    [focusAfterRemoval, setOpen]
   );
 
   async function save(action: SaveAction, formData: FormData) {
@@ -105,8 +118,11 @@ export function FormDialog({
   return (
     // A stray click outside must not discard the entered values.
     <Dialog open={open} onOpenChange={handleOpenChange} disablePointerDismissal>
-      <DialogTrigger render={trigger}>{children}</DialogTrigger>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md">
+      {trigger && <DialogTrigger render={trigger}>{children}</DialogTrigger>}
+      <DialogContent
+        finalFocus={finalFocus}
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-md"
+      >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>

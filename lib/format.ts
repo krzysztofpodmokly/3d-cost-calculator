@@ -54,14 +54,6 @@ export function formatDate(date: Date): string {
 
 const pluralRules = new Intl.PluralRules("pl-PL");
 
-/** Formats a number of Prints for display, e.g. 2 → "2 wydruki". */
-export function formatPrintCount(count: number): string {
-  const category = pluralRules.select(count);
-  if (category === "one") return `${count} wydruk`;
-  if (category === "few") return `${count} wydruki`;
-  return `${count} wydruków`;
-}
-
 /** Formats a number of Products for display, e.g. 2 → "2 produkty". */
 export function formatProductCount(count: number): string {
   const category = pluralRules.select(count);
